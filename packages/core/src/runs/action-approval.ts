@@ -27,6 +27,7 @@ const APPROVAL_EXEMPT_TOOLS = new Set([
   "search_files",
   "glob",
   "shell",
+  "execute_code",
   "process_manage",
   "open_path",
   "launch_app",
@@ -488,7 +489,9 @@ function whatCouldSend(
   args: Record<string, unknown>,
 ): "page" | "other" | undefined {
   switch (toolName) {
+    // Code runs on the computer and can reach anything a shell command can.
     case "shell":
+    case "execute_code":
       return "other";
     // Only start runs a command; list, check and kill touch processes already started.
     case "process_manage":
