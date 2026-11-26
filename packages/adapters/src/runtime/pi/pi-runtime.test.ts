@@ -55,6 +55,7 @@ describe("connector tool labels", () => {
 
 describe("describeToolActivity", () => {
   it("summarizes builtin tools with their most informative argument", () => {
+    expect(describeToolActivity("execute_code", { code: "print(1)" })).toBe("Running code");
     expect(describeToolActivity("shell", { command: "pnpm test --filter web" })).toBe(
       "Running: pnpm test --filter web",
     );

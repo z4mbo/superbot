@@ -77,6 +77,7 @@ describe("built-in tool bridge", () => {
         "generate_secret",
         "scratchpad_add",
         "process_manage",
+        "execute_code",
         "search_files",
         "glob",
         "delegate",
