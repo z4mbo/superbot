@@ -64,6 +64,14 @@ storage, network data, other tabs and the browser itself are always refused, and
 the page holds a password or a login or card the bot filled in. Each command runs in a session of
 its own, so nothing it turns on keeps running after it.
 
+## Running code
+
+A bot can run a short Python snippet on its computer and read what it printed, its exit code and
+the value of its last line, as in a notebook. It runs with the same files, packages and command
+variables as the bot's terminal, and asks you exactly when a terminal command would. The timeout defaults
+to 30 seconds and the bot can request up to a minute. It stops the snippet's process group. Detached
+child processes may keep running. The snippet cannot use the bot's other tools.
+
 ## Fix a computer
 
 On web and desktop, open the bot's computer. If the screen cannot connect, try **Retry screen**.
