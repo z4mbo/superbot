@@ -46,10 +46,20 @@ export function checkNewerThanPublished(tag, publishedTags) {
   }
 }
 
-export function releasePlatforms(macOnly) {
-  if (macOnly === "true") return ALL_PLATFORMS.slice(0, 1);
-  if (macOnly === "false" || macOnly === "") return ALL_PLATFORMS;
-  throw new Error("DESKTOP_RELEASE_MAC_ONLY must be true or false.");
+export function releasePlatforms(macOnly, platforms = "") {
+  if (macOnly && platforms) {
+    throw new Error("Set only one of DESKTOP_RELEASE_PLATFORMS and DESKTOP_RELEASE_MAC_ONLY.");
+  }
+  if (macOnly && macOnly !== "true" && macOnly !== "false") {
+    throw new Error("DESKTOP_RELEASE_MAC_ONLY must be true or false.");
+  }
+  const selection = platforms || (macOnly === "true" ? "macos" : "all");
+  if (selection === "all") return ALL_PLATFORMS;
+  if (selection === "macos" || selection === "macos,windows") {
+    const selected = selection.split(",");
+    return ALL_PLATFORMS.filter(({ artifact }) => selected.includes(artifact));
+  }
+  throw new Error("DESKTOP_RELEASE_PLATFORMS must be all, macos or macos,windows.");
 }
 
 export function releaseNotes(changelog, version) {
@@ -86,7 +96,7 @@ const commands = {
     checkNewerThanPublished(tag, readFileSync(0, "utf8").split("\n"));
     return undefined;
   },
-  platforms: ([macOnly = ""]) => JSON.stringify(releasePlatforms(macOnly)),
+  platforms: ([macOnly = "", platforms]) => JSON.stringify(releasePlatforms(macOnly, platforms)),
   notes: ([version]) =>
     releaseNotes(readFileSync(path.join(repoRoot, "CHANGELOG.md"), "utf8"), version),
 };
