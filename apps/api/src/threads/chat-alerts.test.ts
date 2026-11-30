@@ -4,6 +4,7 @@ import { deferred, flush } from "@rakazo/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
+import { testRouterEnv } from "../router-test-support.js";
 
 const actor: Actor = {
   spaceId: "space-1",
@@ -29,7 +30,7 @@ describe("notifications.subscribe", () => {
       yield alert;
     });
     const client = createRouterClient(
-      createRouter({ events: { followChatAlerts } } as unknown as RouterDeps),
+      createRouter({ env: testRouterEnv, events: { followChatAlerts } } as unknown as RouterDeps),
       { context: { actor, signal: controller.signal } },
     );
     try {
@@ -64,7 +65,10 @@ describe("notifications.subscribe", () => {
       yield;
     });
     const client = createRouterClient(
-      createRouter({ events: { followChatAlerts, followRosterChanges } } as unknown as RouterDeps),
+      createRouter({
+        env: testRouterEnv,
+        events: { followChatAlerts, followRosterChanges },
+      } as unknown as RouterDeps),
       { context: { actor, signal: controller.signal } },
     );
     try {
@@ -90,7 +94,10 @@ describe("notifications.subscribe", () => {
       yield;
     });
     const client = createRouterClient(
-      createRouter({ events: { followChatAlerts, followRosterChanges } } as unknown as RouterDeps),
+      createRouter({
+        env: testRouterEnv,
+        events: { followChatAlerts, followRosterChanges },
+      } as unknown as RouterDeps),
       { context: { actor, signal: controller.signal } },
     );
     try {
@@ -118,9 +125,12 @@ describe("notifications.subscribe", () => {
   });
 
   it("requires a signed-in user", async () => {
-    const client = createRouterClient(createRouter({} as unknown as RouterDeps), {
-      context: { actor: null },
-    });
+    const client = createRouterClient(
+      createRouter({ env: testRouterEnv } as unknown as RouterDeps),
+      {
+        context: { actor: null },
+      },
+    );
     await expect(client.notifications.subscribe()).rejects.toMatchObject({
       code: "UNAUTHORIZED",
     });

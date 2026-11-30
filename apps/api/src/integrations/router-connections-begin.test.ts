@@ -15,7 +15,7 @@ import { IsolationError, runProviderTransaction } from "@rakazo/db";
 import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
-import { appHandler, createRouter, handle } from "../router-test-support.js";
+import { appHandler, createRouter, handle, testRouterEnv } from "../router-test-support.js";
 import { beginConnection } from "./connection-flows.js";
 
 describe("connections.begin", () => {
@@ -863,6 +863,7 @@ describe("connection tool listing", () => {
     const connector = { discoverTools, ...(hasCatalog ? { listAppTools } : {}) };
     const client = createRouterClient(
       createRouter({
+        env: testRouterEnv,
         prisma: { connection: { findFirst } },
         connectors: { managed: () => connector },
       } as unknown as RouterDeps),
@@ -913,6 +914,7 @@ describe("connection tool listing", () => {
     });
     const client = createRouterClient(
       createRouter({
+        env: testRouterEnv,
         prisma: { connection: { findFirst: async () => ({ id: "connection-1" }) } },
         connectors: { managed: () => ({ discoverTools: vi.fn(), listAppTools }) },
       } as unknown as RouterDeps),

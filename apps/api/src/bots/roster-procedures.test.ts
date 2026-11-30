@@ -4,6 +4,7 @@ import { appContract } from "@rakazo/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
+import { testRouterEnv } from "../router-test-support.js";
 import { ROSTER_PROCEDURES, rosterChangeFor } from "./roster-procedures.js";
 
 const actor: Actor = {
@@ -70,7 +71,11 @@ describe("roster change signals", () => {
     };
     const prisma = { $transaction: (run: (client: typeof tx) => unknown) => run(tx) };
     return createRouterClient(
-      createRouter({ prisma, events: { publishRosterChange } } as unknown as RouterDeps),
+      createRouter({
+        prisma,
+        events: { publishRosterChange },
+        env: testRouterEnv,
+      } as unknown as RouterDeps),
       { context: { actor } },
     );
   }
