@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   // The iOS app group container; null on Android and on iOS builds without the extension.
   container: null as { uri: string; files: string[] } | null,
 }));
+vi.mock("expo-application", () => ({ applicationId: "org.example.fork" }));
 vi.mock("react-native", () => ({
   Platform: {
     get OS() {
@@ -53,7 +54,7 @@ vi.mock("expo-file-system", () => {
         const container = state.container;
         if (!container) return {};
         return {
-          "group.com.rakazo.app": {
+          "group.org.example.fork": {
             uri: container.uri,
             list: () => container.files.map((name) => new File(`${container.uri}${name}`)),
           },

@@ -38,6 +38,63 @@ Before submission, verify the production API, account deletion, sign-in,
 notifications, store privacy answers, age rating, screenshots, support page,
 and review account on a physical device.
 
+## TestFlight only (fork)
+
+Use **release-testflight**, not **release-mobile**, for an iOS beta. It runs
+only by manual dispatch on `main`. It uploads one signed build to App Store
+Connect and stops. It does not select tester groups, submit for App Store
+review, publish an OTA update, or run either Android workflow.
+
+**One-time account setup**
+
+1. Use your own Expo account or organization. Create a project in its
+   dashboard and note its owner, slug and project UUID. Choose the HTTPS API
+   origin testers should reach (DNS name, optional port, no path, query or
+   credentials). Check sign-in from a device on the testers' network.
+2. The account holder needs an active Apple Developer Program membership.
+   Register an explicit bundle ID for the app and create its iOS app record
+   in App Store Connect. Register the same ID with each of these suffixes:
+   `.watchkitapp`, `.widgets`, `.expo-sharing-extension`, `.notifications`.
+   Register `group.<app-bundle-id>` for the app and the share extension.
+   Enable the app's capabilities, including Push Notifications, Sign in with
+   Apple, Associated Domains, Time Sensitive and Communication Notifications;
+   the notification extension needs Communication Notifications too.
+3. In a **disposable private checkout**, install dependencies. From
+   `apps/mobile`, export `EXPO_OWNER`, `EXPO_SLUG`, `EXPO_PROJECT_ID`,
+   `IOS_BUNDLE_ID`, `APPLE_TEAM_ID` and `EXPO_PUBLIC_API_URL` with the values
+   above. Run `node ../../scripts/release/testflight.mjs configure`. This
+   writes the fork identity and a TestFlight profile into the checkout, not
+   to either service. **Do not commit the resulting files.** Check
+   `pnpm exec eas project:info` before configuring signing. On the intended
+   Apple team, run `pnpm exec eas credentials:configure-build --platform ios --profile testflight`
+   to set up an Apple Distribution certificate and a store provisioning
+   profile for each of the five targets. Discard the checkout afterward.
+4. In GitHub, create the `testflight` environment restricted to `main`.
+   Add these **environment secrets**; keep them out of repository-wide
+   release and OTA configuration:
+
+   | Secrets | Values |
+   | --- | --- |
+   | `TESTFLIGHT_EXPO_OWNER`, `TESTFLIGHT_EXPO_SLUG`, `TESTFLIGHT_EXPO_PROJECT_ID`, `TESTFLIGHT_EXPO_TOKEN` | The fork project and a token with build and submission access to it. |
+   | `TESTFLIGHT_IOS_BUNDLE_ID`, `TESTFLIGHT_APPLE_TEAM_ID`, `TESTFLIGHT_API_ORIGIN` | The app bundle ID, its signing team and the intended HTTPS API origin. The origin is embedded in the app. |
+   | `TESTFLIGHT_ASC_APP_ID` | Numeric Apple ID under the fork app's App Information. |
+   | `TESTFLIGHT_ASC_KEY_ID`, `TESTFLIGHT_ASC_ISSUER_ID`, `TESTFLIGHT_ASC_PRIVATE_KEY` | An App Store Connect **team** API key with app lookup and build upload access, its issuer, and the complete multiline `.p8` contents. |
+
+**Run and verify.** When ready to incur a build, dispatch **release-testflight**
+from `main`. The workflow checks the Apple record against the bundle ID.
+EAS checks the linked project and resolves existing signing for every target
+before uploading the project or scheduling a build. Missing credentials
+are not a request to create new ones. Only that run's finished iOS store
+build is sent to EAS Submit; check the private EAS dashboard if it fails.
+
+A prepared workflow is not a signed build, and a successful upload is not
+tester availability. In App Store Connect → TestFlight, wait for the exact
+version and build number to finish processing and resolve any compliance
+questions. Add it to an **internal testing** group, verify the tester is in
+that group, and have them install that version in TestFlight on a device.
+External testing can require separate Beta App Review. Neither beta testing
+nor this workflow submits a version for public App Store release.
+
 ## Release
 
 Bump `expo.version` in `apps/mobile/app.json` when native code changes (see

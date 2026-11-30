@@ -1,0 +1,43 @@
+name: release-testflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-testflight
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: testflight
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rakazo/mobile check
+      - name: Build iOS and upload to TestFlight
+        working-directory: apps/mobile
+        env:
+          EXPO_OWNER: ${{ secrets.TESTFLIGHT_EXPO_OWNER }}
+          EXPO_SLUG: ${{ secrets.TESTFLIGHT_EXPO_SLUG }}
+          EXPO_PROJECT_ID: ${{ secrets.TESTFLIGHT_EXPO_PROJECT_ID }}
+          EXPO_TOKEN: ${{ secrets.TESTFLIGHT_EXPO_TOKEN }}
+          IOS_BUNDLE_ID: ${{ secrets.TESTFLIGHT_IOS_BUNDLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.TESTFLIGHT_APPLE_TEAM_ID }}
+          EXPO_PUBLIC_API_URL: ${{ secrets.TESTFLIGHT_API_ORIGIN }}
+          ASC_APP_ID: ${{ secrets.TESTFLIGHT_ASC_APP_ID }}
+          ASC_KEY_ID: ${{ secrets.TESTFLIGHT_ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.TESTFLIGHT_ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.TESTFLIGHT_ASC_PRIVATE_KEY }}
+        run: node ../../scripts/release/testflight.mjs deliver
