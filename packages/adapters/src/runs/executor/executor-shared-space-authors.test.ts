@@ -163,6 +163,8 @@ async function runInSpace(space: Space, options: RunOptions = {}) {
     secret: { findFirst: vi.fn(async () => null), findMany: vi.fn(async () => []) },
     vaultCredential: { findMany: vi.fn(async () => []) },
     userModelCredential: { findFirst: vi.fn(async () => null), findMany: vi.fn(async () => []) },
+    userMediaCredential: { findMany: vi.fn(async () => []) },
+    userMediaPreference: { findMany: vi.fn(async () => []) },
     deploymentSettings: {
       findUnique: vi.fn(async () => ({
         defaultModelProvider: "openrouter",
