@@ -64,7 +64,10 @@ for (const surface of ["settings", "onboarding"] as const) {
       await page.getByLabel("OpenAI-compatible server URL").fill("http://127.0.0.1:8090/v1");
       await page.getByLabel("Model id", { exact: true }).fill("manual-model");
       await page.getByText("Advanced", { exact: true }).click();
-      await page.getByRole("button", { name: "Add header", exact: true }).click();
+      const addHeader = page.getByRole("button", { name: "Add header", exact: true });
+      await addHeader.scrollIntoViewIfNeeded();
+      await expect(addHeader).toBeInViewport({ ratio: 1 });
+      await addHeader.click();
       await page.getByLabel("Header name", { exact: true }).fill("x-fixture");
       const headerValue = page.getByLabel("Header value", { exact: true });
       await headerValue.fill("fixture-value");
