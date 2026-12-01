@@ -1,5 +1,6 @@
 name: desktop-macos-screenshot
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: &desktop-setup-paths
@@ -27,6 +28,7 @@ concurrency:
 jobs:
   screenshot:
     name: macOS setup screenshot
+    if: github.event_name != 'workflow_dispatch'
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -65,7 +67,7 @@ jobs:
         env:
           SUPERBOT_ALLOW_DEV_SECRETS: "1"
       - name: Capture packaged macOS setup window and Dock
-        run: >-
+        run: &check-setup >-
           pnpm --filter @rakazo/desktop exec playwright test
           --config e2e/playwright.config.ts setup.spec.ts
           --grep "setup offers this computer first, with a Superbot server as the other choice"
@@ -77,5 +79,72 @@ jobs:
           path: |
             apps/desktop/e2e/screenshots/08-setup-macos-native-controls.png
             apps/desktop/e2e/screenshots/09-macos-dock.png
+          if-no-files-found: error
+          retention-days: 1
+
+  install:
+    name: Installed universal DMG (unsigned CI fixture)
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && github.event.repository.visibility == 'public'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm db:generate
+        env:
+          DATABASE_URL: postgres://rakazo:rakazo@127.0.0.1:5433/rakazo
+      - run: pnpm --filter @rakazo/web build && pnpm --filter @rakazo/desktop build
+        env:
+          SUPERBOT_ALLOW_DEV_SECRETS: "1"
+      - name: Stage the Apple silicon server descriptor and build an internal DMG
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          node scripts/build-server-bundle.mjs "$RUNNER_TEMP/server-bundle" https://example.invalid/ci
+          mkdir -p apps/desktop/build
+          cp "$RUNNER_TEMP/server-bundle/server-bundle.json" apps/desktop/build/
+          node apps/desktop/scripts/release-feed.mjs apps/desktop/package.json
+          pnpm --filter @rakazo/desktop exec electron-builder --mac dmg --universal --publish never -c.mac.identity=null -c.mac.notarize=false
+      - name: Install from the read-only disk image and verify the copy
+        run: |
+          set -euo pipefail
+          product="$(jq -er .productName apps/desktop/package.json)"
+          mount="$(mktemp -d "$RUNNER_TEMP/mount.XXXXXX")"
+          install="$(mktemp -d "$RUNNER_TEMP/install.XXXXXX")/$product.app"
+          images=(apps/desktop/out/*.dmg)
+          test "${#images[@]}" -eq 1
+          test -f "${images[0]}"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "${images[0]}"
+          trap 'hdiutil detach "$mount"' EXIT
+          ditto "$mount/$product.app" "$install"
+          hdiutil detach "$mount"
+          trap - EXIT
+
+          executable="$install/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$install/Contents/Info.plist")"
+          test -x "$executable"
+          lipo -archs "$executable"
+          lipo "$executable" -verify_arch arm64 x86_64
+          descriptor="$install/Contents/Resources/server-bundle.json"
+          cmp "$RUNNER_TEMP/server-bundle/server-bundle.json" "$descriptor"
+          version="$(jq -er .version apps/desktop/package.json)"
+          archive="$RUNNER_TEMP/server-bundle/rakazo-server-darwin-arm64-$version.tar.xz"
+          test -s "$archive"
+          test "$(jq -er .sha256 "$descriptor")" = "$(shasum -a 256 "$archive" | cut -d' ' -f1)"
+          test "$(jq -er .size "$descriptor")" = "$(stat -f%z "$archive")"
+          echo "SUPERBOT_E2E_EXECUTABLE=$executable" >> "$GITHUB_ENV"
+      - name: Launch the installed executable and check packaged setup
+        env:
+          # The existing spec captures the entire Dock in CI. Only capture the fixture window here.
+          CI: ""
+        run: *check-setup
+      - name: Retain only the installed setup fixture
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: macos-installed-setup-unsigned-ci-not-a-release
+          path: apps/desktop/e2e/screenshots/01-setup-new-instance.png
           if-no-files-found: error
           retention-days: 1
