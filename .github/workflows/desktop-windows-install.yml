@@ -1,0 +1,58 @@
+name: Windows installer smoke
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/desktop-windows-install.yml"
+      - "apps/desktop/package.json"
+      - "apps/desktop/e2e/setup.spec.ts"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-windows-install-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Installed setup (unsigned Windows x64 CI fixture)
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - name: Build the renderer and desktop app
+        env:
+          SUPERBOT_ALLOW_DEV_SECRETS: "1"
+        run: pnpm --filter @rakazo/web build && pnpm --filter @rakazo/desktop build
+      - name: Package an unsigned NSIS installer without publishing
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: pnpm --filter @rakazo/desktop exec electron-builder --win nsis --x64 --publish never
+      - name: Install for the current user
+        shell: pwsh
+        run: |
+          $version = (Get-Content apps/desktop/package.json -Raw | ConvertFrom-Json).version
+          $installer = Get-Item -LiteralPath "apps/desktop/out/Superbot-Setup-$version.exe"
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\superbot\Superbot.exe'
+          if (Test-Path -LiteralPath $exe) { throw 'Expected a clean per-user install location' }
+          $install = Start-Process -FilePath $installer.FullName -ArgumentList '/S', '/currentuser' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "NSIS exited with code $($install.ExitCode)" }
+          if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Installed Superbot.exe was not found' }
+          "SUPERBOT_E2E_EXECUTABLE=$exe" >> $env:GITHUB_ENV
+      - name: Launch the installed app and check its setup window
+        run: >-
+          pnpm --filter @rakazo/desktop exec playwright test
+          --config e2e/playwright.config.ts setup.spec.ts
+          --grep "setup offers this computer first, with a Superbot server as the other choice"
+      - name: Save the setup screenshot only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-installed-setup-unsigned-ci-fixture
+          path: apps/desktop/e2e/screenshots/01-setup-new-instance.png
+          if-no-files-found: error
+          retention-days: 1
