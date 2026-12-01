@@ -212,7 +212,6 @@ async function render(
       />,
     ),
   );
-  return container.querySelector("span")!;
 }
 
 it("keeps an answered question without repeating the user's reply or leaving answer controls", async () => {
@@ -220,30 +219,23 @@ it("keeps an answered question without repeating the user's reply or leaving ans
   expect(container.textContent).toContain("Help with my project");
   await render({ status: "answered", answer: "Help with my project" }, undefined, undefined, true);
   expect(container.textContent).toBe(longTitle);
-  expect(container.querySelector("span")?.dataset.color).toBe("muted");
+  expect(findText(longTitle)?.dataset.color).toBe("muted");
   expect(container.querySelector("input")).toBeNull();
   expect(container.querySelector("button")).toBeNull();
 });
 
 it("caps a secret card's title at two lines and leaves question titles whole", async () => {
-  const login = await render({
-    input: "secret",
-    purpose: "password",
-    credential: {
-      name: "example_login",
-      origin: "https://login.example.test",
-      auth: { type: "login" },
-    },
-  });
-  expect(login.textContent).toBe(longTitle);
-  expect(login.dataset.lines).toBe("2");
+  await render(loginAsk);
+  expect(findText(longTitle)?.dataset.lines).toBe("2");
   expect(container.textContent).toContain("login.example.test");
   expect(container.textContent).not.toContain("https://");
   expect(container.querySelector("input")).toBeNull();
   expect(container.querySelector("button")?.textContent).toBe("Add");
 
-  expect((await render({ input: "secret", purpose: "otp" })).dataset.lines).toBe("2");
-  expect((await render({})).dataset.lines).toBeUndefined();
+  await render({ input: "secret", purpose: "otp" });
+  expect(findText(longTitle)?.dataset.lines).toBe("2");
+  await render({});
+  expect(findText(longTitle)?.getAttribute("data-lines")).toBeNull();
 });
 
 const loginAsk = {
@@ -284,7 +276,7 @@ it("answers a login with Save to Vault off for this run only and reads Sent", as
 
   await act(async () => sheet.onSave(loginAnswer, false));
   expect(onAnswer).toHaveBeenCalledWith("", loginAnswer, false);
-  expect(state("Sent")?.dataset.color).toBe("muted");
+  expect(findText("Sent")?.dataset.color).toBe("muted");
   expect(container.textContent).not.toContain("Saved");
 });
 
@@ -448,22 +440,22 @@ it("keeps the card open with a generic error when a dismissal fails", async () =
   expect(container.querySelector("input")).not.toBeNull();
 });
 
-function state(text: string) {
+function findText(text: string) {
   return [...container.querySelectorAll("span")].find((item) => item.textContent === text);
 }
 
 it("shows a dismissed secret card as a muted Dismissed and a saved one as Saved", async () => {
   await render({ input: "secret", status: "answered", answer: "", dismissed: true });
-  expect(state("Dismissed")?.dataset.color).toBe("muted");
+  expect(findText("Dismissed")?.dataset.color).toBe("muted");
   // A card's status line is medium, like every card status.
-  expect(state("Dismissed")?.dataset.weight).toBe("500");
-  expect(state("Dismissed")?.dataset.spacing).toBe("12");
+  expect(findText("Dismissed")?.dataset.weight).toBe("500");
+  expect(findText("Dismissed")?.dataset.spacing).toBe("12");
   await render({ input: "secret", status: "answered", answer: "" });
-  expect(state("Saved")?.dataset.color).toBe("success");
+  expect(findText("Saved")?.dataset.color).toBe("success");
   expect(container.textContent).not.toContain("Dismissed");
   // A login used for this run only reads Sent, also once the card is reloaded.
   await render({ input: "secret", status: "answered", answer: "", remembered: false });
-  expect(state("Sent")?.dataset.color).toBe("success");
+  expect(findText("Sent")?.dataset.color).toBe("success");
 });
 
 it("leaves ordinary question answers to the composer", async () => {
