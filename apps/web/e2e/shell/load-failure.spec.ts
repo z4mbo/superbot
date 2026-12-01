@@ -118,6 +118,8 @@ for (const result of ["empty", "plugin", "unavailable"] as const) {
       await expect(loading).toBeVisible();
       await expect(store.getByText("No apps match your search.", { exact: true })).toHaveCount(0);
       await search.clear();
+      await expect(store.getByLabel("Loading…", { exact: true })).toBeHidden();
+      await expect(loading).toBeVisible();
       if (result === "empty")
         await captureScreenshot(page, testInfo, "integrations-plugins-loading");
     } finally {
@@ -137,6 +139,8 @@ for (const result of ["empty", "plugin", "unavailable"] as const) {
         const retry = alert.getByRole("button", { name: "Retry", exact: true });
         await expect(retry).toBeVisible();
         await captureScreenshot(page, testInfo, "apps-registry-unavailable");
+        await retry.hover();
+        await captureScreenshot(page, testInfo, "apps-registry-unavailable-retry-hover");
         unavailable = false;
         await retry.click();
         await expect(empty).toBeVisible();
