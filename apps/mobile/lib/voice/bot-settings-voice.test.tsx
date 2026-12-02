@@ -272,6 +272,7 @@ vi.mock("../native/native", () => ({
   useResolvedAppearance: () => "light",
   useThemedStyles: (createStyles: () => unknown) => createStyles(),
 }));
+vi.mock("../../components/bots/avatar-photo", () => ({ canPickAvatarPhoto: () => false }));
 vi.mock("../../components/bots/bot-avatar", () => ({ BotAvatar: () => null }));
 vi.mock("../../components/native/native-action-button", () => ({
   NativeActionButton: ({
