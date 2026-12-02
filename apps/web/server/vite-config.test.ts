@@ -68,6 +68,26 @@ async function useStandInApi() {
 }
 
 describe("vite.config", () => {
+  it.each([
+    ["production", "1", "", true],
+    ["production", "1", "  ", true],
+    ["production", "1", "fixture-publishable-key", false],
+    ["preview", "1", "", false],
+    ["production", "0", "", false],
+  ] as const)(
+    "checks hosted sign-in at build time (target=%s, cloud=%s, fixture=%j)",
+    async (target, cloud, key, shouldFail) => {
+      vi.stubEnv("VERCEL_ENV", target);
+      vi.stubEnv("VITE_SUPERBOT_CLOUD", cloud);
+      vi.stubEnv("VITE_CLERK_PUBLISHABLE_KEY", key);
+      vi.spyOn(process, "cwd").mockReturnValue(path.dirname(configFile));
+
+      const config = loadConfigFromFile({ command: "build", mode: "production" }, configFile);
+      if (shouldFail) await expect(config).rejects.toThrow(/VITE_CLERK_PUBLISHABLE_KEY/);
+      else await expect(config).resolves.toHaveProperty("config");
+    },
+  );
+
   it.each([undefined, "6300"])(
     "reads the root environment port, with shell override %s",
     async (shellPort) => {
