@@ -1,3 +1,4 @@
+import { applicationId } from "expo-application";
 import type { Directory } from "expo-file-system";
 import { File, Paths } from "expo-file-system";
 import type { SharePayload } from "expo-sharing";
@@ -18,14 +19,11 @@ let pending: IncomingShare | null = null;
 let expiry: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
-/** The app group in app.json where the iOS share extension copies shared files. */
-export const IOS_SHARE_APP_GROUP = "group.com.rakazo.app";
-
 /** Only iOS builds that include the share extension have its container. */
 function iosShareContainer(): Directory | null {
-  if (Platform.OS !== "ios") return null;
+  if (Platform.OS !== "ios" || !applicationId) return null;
   try {
-    return Paths.appleSharedContainers[IOS_SHARE_APP_GROUP] ?? null;
+    return Paths.appleSharedContainers[`group.${applicationId}`] ?? null;
   } catch {
     return null;
   }
