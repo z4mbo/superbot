@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
 
 /**
@@ -195,17 +195,30 @@ function scanEnvReads(dirs: readonly string[]): Set<string> {
   return names;
 }
 
+const piEnvFile = path.join(
+  repoRoot,
+  "packages/adapters/node_modules/@earendil-works/pi-ai/dist/env-api-keys.js",
+);
+const PI_PLAN_OVERRIDES = [
+  ["qwen-token-plan", "QWEN_TOKEN_PLAN_TEAM_API_KEY", "QWEN_TOKEN_PLAN_API_KEY"],
+  ["qwen-token-plan-cn", "QWEN_TOKEN_PLAN_TEAM_CN_API_KEY", "QWEN_TOKEN_PLAN_CN_API_KEY"],
+  ["qwen-token-plan-individual", "QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY", "QWEN_TOKEN_PLAN_API_KEY"],
+  [
+    "qwen-token-plan-individual-cn",
+    "QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY",
+    "QWEN_TOKEN_PLAN_CN_API_KEY",
+  ],
+] as const;
+
 /**
  * Provider keys Pi reads from the environment itself when a model has no stored credential.
  * Read from the installed package, so a Pi upgrade that adds a provider fails here.
  */
 function piEnvKeys(): string[] {
-  const file = path.join(
-    repoRoot,
-    "packages/adapters/node_modules/@earendil-works/pi-ai/dist/env-api-keys.js",
-  );
-  const names = [...readFileSync(file, "utf8").matchAll(new RegExp(`"(${ENV_NAME})"`, "g"))];
-  return names.map((match) => match[1] ?? "");
+  const names = [...readFileSync(piEnvFile, "utf8").matchAll(new RegExp(`"(${ENV_NAME})"`, "g"))];
+  return names
+    .map((match) => match[1] ?? "")
+    .filter((key) => !PI_PLAN_OVERRIDES.some(([, override]) => override === key));
 }
 
 function expectedKeys(service: "api" | "worker"): string[] {
@@ -241,6 +254,22 @@ function stackEnvironment(files: string[], service: string): Record<string, unkn
 }
 
 describe("api and worker environment allowlists", () => {
+  it("resolves each Pi plan with the regional key Compose already passes", async ({
+    onTestFinished,
+  }) => {
+    const { getEnvApiKey } = await import(pathToFileURL(piEnvFile).href);
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    for (const [provider, override, regional] of PI_PLAN_OVERRIDES) {
+      vi.stubEnv(override, undefined);
+      expect(
+        getEnvApiKey(provider, { [override]: "fixture-plan", [regional]: "fixture-region" }),
+      ).toBe("fixture-plan");
+      expect(getEnvApiKey(provider, { [regional]: "fixture-region" })).toBe("fixture-region");
+    }
+  });
+
   it("finds the reads it is meant to find", () => {
     const api = expectedKeys("api");
     const worker = expectedKeys("worker");
