@@ -37,6 +37,16 @@ export default defineConfig(({ command, mode }) => {
   // talks to people's own servers. Defined as a literal so the other mode's code is dropped.
   const webEnv = loadEnv(mode, import.meta.dirname, "VITE_");
   const cloud = webEnv.VITE_SUPERBOT_CLOUD === "1";
+  if (command === "build" && cloud && !webEnv.VITE_CLERK_PUBLISHABLE_KEY?.trim()) {
+    if (process.env.VERCEL_ENV === "production") {
+      throw new Error(
+        "Set VITE_CLERK_PUBLISHABLE_KEY in the Production environment before building the hosted app.",
+      );
+    }
+    console.warn(
+      "VITE_CLERK_PUBLISHABLE_KEY is not set: the hosted build will stop at startup until it is.",
+    );
+  }
   const cloudTheme = path.resolve(import.meta.dirname, "../../infra/superbot/theme/theme.json");
   const webPort = Number(process.env.WEB_PORT ?? rootEnv.WEB_PORT ?? 5173);
   const settings = webServerSettings(
@@ -144,17 +154,6 @@ export default defineConfig(({ command, mode }) => {
           if (!cloud) return;
           for (const { fileName, source } of instanceThemeFiles(cloudTheme)) {
             this.emitFile({ type: "asset", fileName, source });
-          }
-        },
-      },
-      {
-        name: "superbot-cloud-key",
-        apply: "build",
-        buildStart() {
-          if (cloud && !webEnv.VITE_CLERK_PUBLISHABLE_KEY) {
-            this.warn(
-              "VITE_CLERK_PUBLISHABLE_KEY is not set: the hosted build will stop at startup until it is.",
-            );
           }
         },
       },
