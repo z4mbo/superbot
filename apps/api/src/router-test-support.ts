@@ -15,6 +15,16 @@ export {
   withModelRoles,
 } from "../../../packages/adapters/src/models/model-roles.test-support.js";
 
+export const testRouterEnv = {
+  agentRuntime: "scripted",
+  defaultProvider: "fake",
+  defaultModel: "fake-model",
+  webOrigin: "http://127.0.0.1:5173",
+  screenProxySecret: "fake-test-secret",
+  invitationRecipientKey: "fake-recipient-key",
+  sandboxProvider: "fake",
+} satisfies RouterDeps["env"];
+
 /**
  * Routine saves read and write app events, and save them in one transaction with the routine.
  * A hand-built client that leaves them out has none, and runs a transaction on itself.

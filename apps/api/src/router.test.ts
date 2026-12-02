@@ -17,7 +17,7 @@ import type { PrismaClient } from "@rakazo/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "./router.js";
 import { createRouter as createRouterWith } from "./router.js";
-import { appHandler, createRouter, handle } from "./router-test-support.js";
+import { appHandler, createRouter, handle, testRouterEnv } from "./router-test-support.js";
 
 describe("account preferences", () => {
   function preferencesDeps(avatarStyle: string, timezone: string | null = null) {
@@ -1018,6 +1018,7 @@ describe("adapter refusals answered by type", () => {
     const save = (failure: Error) =>
       call(
         {
+          env: testRouterEnv,
           prisma: {
             memoryDocument: {
               findFirst: vi.fn().mockResolvedValue({ id: "doc-1", scope: "user", path: "a.md" }),
@@ -1048,6 +1049,7 @@ describe("adapter refusals answered by type", () => {
     const complete = (failure: Error) =>
       call(
         {
+          env: testRouterEnv,
           prisma: {},
           messagingInstallations: { complete: vi.fn().mockRejectedValue(failure) },
         } as unknown as RouterDeps,
@@ -1073,6 +1075,7 @@ describe("adapter refusals answered by type", () => {
     const link = (failure: Error) =>
       call(
         {
+          env: testRouterEnv,
           prisma: {
             messagingIdentity: {
               findFirst: vi.fn().mockResolvedValue({ id: "identity-1", userId: "user-1" }),

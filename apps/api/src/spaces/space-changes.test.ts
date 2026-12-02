@@ -3,6 +3,7 @@ import type { Actor } from "@rakazo/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
+import { testRouterEnv } from "../router-test-support.js";
 import { spaceChangesFor } from "./space-change-procedures.js";
 
 const actor: Actor = {
@@ -26,6 +27,7 @@ describe("notifications.subscribe space change signals", () => {
     });
     const client = createRouterClient(
       createRouter({
+        env: testRouterEnv,
         events: { followChatAlerts, followSpaceChanges },
       } as unknown as RouterDeps),
       { context: { actor, signal: controller.signal } },
@@ -50,6 +52,7 @@ describe("notifications.subscribe space change signals", () => {
     });
     const client = createRouterClient(
       createRouter({
+        env: testRouterEnv,
         events: { followChatAlerts, followSpaceChanges },
       } as unknown as RouterDeps),
       { context: { actor, signal: controller.signal } },
@@ -87,6 +90,7 @@ describe("computer.dismissUpdate", () => {
     const publishSpaceChange = vi.fn(async () => {});
     const client = createRouterClient(
       createRouter({
+        env: testRouterEnv,
         prisma: { computerUpdate: { updateMany } },
         events: { publishSpaceChange },
       } as unknown as RouterDeps),
@@ -105,6 +109,7 @@ describe("space change procedures", () => {
     const publishSpaceChange = vi.fn(async () => {});
     const client = createRouterClient(
       createRouter({
+        env: testRouterEnv,
         prisma: {
           routine: {
             findFirst: vi.fn(async () => ({ id: "routine-1" })),

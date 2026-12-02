@@ -4,6 +4,7 @@ import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
+import { testRouterEnv } from "../router-test-support.js";
 
 type Row = { userId: string; site: string };
 
@@ -111,9 +112,12 @@ describe("trusted link sites", () => {
   );
 
   it("needs a signed-in user", async () => {
-    const anonymous = createRouterClient(createRouter({ prisma: {} } as unknown as RouterDeps), {
-      context: {} as never,
-    }).trustedLinkSites;
+    const anonymous = createRouterClient(
+      createRouter({ prisma: {}, env: testRouterEnv } as unknown as RouterDeps),
+      {
+        context: {} as never,
+      },
+    ).trustedLinkSites;
     await expect(anonymous.list()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 });
