@@ -215,7 +215,10 @@ async function failRun(scenario: Scenario) {
         scenario.personalKey ? { id: "personal-secret", ciphertext: "fixture-ciphertext" } : null,
       ),
     },
+    userMediaCredential: { findMany: vi.fn(async () => []) },
+    userMediaPreference: { findMany: vi.fn(async () => []) },
     userModelCredential: {
+      findMany: vi.fn(async () => (scenario.personalKey ? [{ provider: "openrouter" }] : [])),
       findFirst: vi.fn(async () =>
         scenario.personalKey
           ? {
