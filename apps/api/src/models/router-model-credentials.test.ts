@@ -273,6 +273,7 @@ describe("model credential persistence", () => {
         withModelRoles({
           userModelCredential: deps.prisma.userModelCredential,
           userVoiceCredential: { count: vi.fn().mockResolvedValue(0) },
+          userMediaCredential: { count: vi.fn().mockResolvedValue(0) },
           userModelPreference: deps.prisma.userModelPreference,
           secret: {
             findFirst: vi.fn().mockResolvedValue(null),
@@ -691,6 +692,7 @@ describe("model credential persistence", () => {
         withModelRoles({
           userModelCredential: credentials,
           userVoiceCredential: { count: vi.fn().mockResolvedValue(0) },
+          userMediaCredential: { count: vi.fn().mockResolvedValue(0) },
           userModelPreference: deps.prisma.userModelPreference,
           secret: {
             findFirst: vi.fn().mockResolvedValue(null),
@@ -856,6 +858,7 @@ describe("model disconnect", () => {
         count: vi.fn(async () => 0),
       },
       userVoiceCredential: { count: vi.fn(async () => 0) },
+      userMediaCredential: { count: vi.fn(async () => 0) },
       secret: { deleteMany: vi.fn(async () => ({ count: 1 })) },
     };
     const cancelProvider = vi.fn(async () => undefined);
@@ -910,6 +913,17 @@ describe("model disconnect", () => {
     expect(tx.secret.deleteMany).toHaveBeenCalledExactlyOnceWith({
       where: { id: "work-secret" },
     });
+  });
+
+  it("keeps a disconnected model's secret while a media credential references it", async () => {
+    const { tx, call } = disconnectDeps();
+    tx.userMediaCredential.count.mockResolvedValue(1);
+
+    expect((await call({ provider: "openai-codex", credentialId: "work" })).status).toBe(200);
+    expect(tx.userMediaCredential.count).toHaveBeenCalledExactlyOnceWith({
+      where: { secretId: "work-secret" },
+    });
+    expect(tx.secret.deleteMany).not.toHaveBeenCalled();
   });
 
   it("removes every connection of the provider for an app that names none", async () => {

@@ -719,6 +719,7 @@ describe("openai-compatible enabled models", () => {
         count: vi.fn(async () => 0),
       },
       userVoiceCredential: { count: vi.fn(async () => 0) },
+      userMediaCredential: { count: vi.fn(async () => 0) },
       secret: {
         findFirst: vi.fn(async ({ where }: { where: { id: string } }) => {
           const ciphertext = ciphertexts.get(where.id);
