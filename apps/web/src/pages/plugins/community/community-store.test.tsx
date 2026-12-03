@@ -210,6 +210,22 @@ it("lists the newest approved version of each plugin and installs the one shown"
   expect(detail.querySelectorAll('[role="switch"]')).toHaveLength(2);
 });
 
+it("offers a retry instead of declaring the store empty when a package registry is unavailable", async () => {
+  api.pluginRegistry.discover.mockResolvedValue({ items: [], nextAfter: null });
+  api.marketplace.catalog.mockResolvedValueOnce({
+    entries: [],
+    unavailableRegistries: ["fixture"],
+    skippedEntries: 0,
+  });
+  await render();
+  const alert = container.querySelector('[role="alert"]');
+  expect(alert?.textContent).toContain("Some apps could not be loaded.");
+  expect(container.textContent).not.toContain("No apps yet.");
+  await click(button("Retry", alert!));
+  await vi.waitFor(() => expect(container.textContent).toContain("No apps yet."));
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
 it("finds releases beyond loaded pages and keeps search cursors and versions scoped", async () => {
   api.pluginRegistry.discover.mockImplementation(
     async (input: { slug?: string; query?: string; after?: string }) => {

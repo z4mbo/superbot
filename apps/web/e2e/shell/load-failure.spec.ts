@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { deferred } from "@rakazo/core/test-async";
 import { captureScreenshot, completeOnboarding, signup } from "../helpers/helpers";
 
 test("a failed integrations load offers Retry instead of an empty catalog", async ({
@@ -41,18 +42,15 @@ test("a failed integrations load offers Retry instead of an empty catalog", asyn
 
   failCatalog = false;
   await retry.click();
-  // Add appears only on a tile backed by a loaded catalog entry.
-  const slack = page
-    .getByTestId("featured-connectors")
-    .getByText("Slack", { exact: true })
-    .locator("xpath=ancestor::*[.//button][1]");
-  await expect(slack.getByRole("button", { name: "Add", exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId("featured-connectors").getByRole("button", { name: "Add Slack", exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("Could not reach the server", { exact: true })).toHaveCount(0);
   await expect(retry).toHaveCount(0);
 });
 
 for (const result of ["empty", "plugin", "unavailable"] as const) {
-  test(`integrations waits for plugins before showing an empty catalog (${result})`, async ({
+  test(`Apps waits for all catalogs before showing an empty result (${result})`, async ({
     page,
   }, testInfo) => {
     await signup(
@@ -62,15 +60,14 @@ for (const result of ["empty", "plugin", "unavailable"] as const) {
       "Catalog Load",
     );
     await completeOnboarding(page);
-    await page.route("**/rpc/connections/catalog", (route) =>
-      route.fulfill({ json: { json: [] } }),
+    await page.route("**/rpc/apps/catalog", (route) => route.fulfill({ json: { json: [] } }));
+    await page.route("**/rpc/pluginRegistry/discover", (route) =>
+      route.fulfill({ json: { json: { items: [], nextAfter: null } } }),
     );
-    let finishLoading!: () => void;
-    const pending = new Promise<void>((resolve) => {
-      finishLoading = resolve;
-    });
+    const pending = deferred<void>();
+    let unavailable = result === "unavailable";
     await page.route("**/rpc/marketplace/catalog", async (route) => {
-      await pending;
+      await pending.promise;
       await route.fulfill({
         json: {
           json: {
@@ -95,39 +92,59 @@ for (const result of ["empty", "plugin", "unavailable"] as const) {
                     },
                   ]
                 : [],
-            unavailableRegistries: result === "unavailable" ? ["demo"] : [],
+            unavailableRegistries: unavailable ? ["demo"] : [],
             skippedEntries: 0,
           },
         },
       });
     });
     await page.getByRole("button", { name: "Store", exact: true }).click();
-    const loading = page.getByLabel("Loading apps…", { exact: true });
-    const configure = page.getByText("Configure a connection catalog on the server.", {
-      exact: true,
-    });
+    const store = page.getByRole("dialog", { name: "Store", exact: true });
+    const loading = store.getByLabel("Loading apps…", { exact: true });
+    const empty = store.getByText("No apps yet.", { exact: true });
+    const search = store.getByRole("textbox", { name: "Search apps", exact: true });
     try {
+      await store.getByRole("tab", { name: "Apps", exact: true }).click();
       await expect(loading).toBeVisible();
-      await expect(configure).toHaveCount(0);
-      await page.getByPlaceholder("Search connections", { exact: true }).fill("missing");
-      await expect(page.getByText("No apps match your search.", { exact: true })).toHaveCount(0);
-      await page.getByPlaceholder("Search connections", { exact: true }).clear();
+      await expect(empty).toHaveCount(0);
+      const queried = page.waitForResponse(
+        (response) =>
+          response.url().endsWith("/rpc/pluginRegistry/discover") &&
+          response.request().postDataJSON().json.query === "missing",
+      );
+      await search.fill("missing");
+      await queried;
+      await expect(store.getByLabel("Loading…", { exact: true })).toBeHidden();
+      await expect(loading).toBeVisible();
+      await expect(store.getByText("No apps match your search.", { exact: true })).toHaveCount(0);
+      await search.clear();
+      await expect(store.getByLabel("Loading…", { exact: true })).toBeHidden();
+      await expect(loading).toBeVisible();
       if (result === "empty")
         await captureScreenshot(page, testInfo, "integrations-plugins-loading");
     } finally {
-      finishLoading();
+      pending.resolve();
     }
     await expect(loading).toHaveCount(0);
     if (result === "empty") {
-      await expect(configure).toBeVisible();
+      await expect(empty).toBeVisible();
       await captureScreenshot(page, testInfo, "integrations-catalog-empty");
     } else {
-      await expect(configure).toHaveCount(0);
+      await expect(empty).toHaveCount(0);
       if (result === "plugin") {
-        await expect(page.getByText("Demo app", { exact: true })).toBeVisible();
+        await expect(store.getByText("Demo app", { exact: true })).toBeVisible();
       } else {
-        await expect(page.getByRole("alert")).toContainText("Some apps could not be loaded.");
-        await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+        const alert = store.getByRole("alert");
+        await expect(alert).toContainText("Some apps could not be loaded.");
+        const retry = alert.getByRole("button", { name: "Retry", exact: true });
+        await expect(retry).toBeVisible();
+        await captureScreenshot(page, testInfo, "apps-registry-unavailable");
+        await retry.hover();
+        await captureScreenshot(page, testInfo, "apps-registry-unavailable-retry-hover");
+        unavailable = false;
+        await retry.click();
+        await expect(empty).toBeVisible();
+        await expect(alert).toHaveCount(0);
       }
     }
   });

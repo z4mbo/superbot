@@ -2,7 +2,12 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { AppListing, Bot } from "@rakazo/contracts";
 import { MAX_REGISTRY_SEARCH_LENGTH } from "@rakazo/contracts";
-import { catalogItemKey, managedAppFor, matchesPluginQuery } from "@rakazo/core";
+import {
+  catalogItemKey,
+  integrationCatalogsReady,
+  managedAppFor,
+  matchesPluginQuery,
+} from "@rakazo/core";
 import {
   Button,
   Input,
@@ -95,6 +100,12 @@ export function CommunityStore({
   // The same read as the page apps listed above the results, to tell when nothing matches.
   const appCatalog = useQuery(queries.apps.catalog.queryOptions({ input: { query: searchText } }));
   const appMatch = Boolean(appCatalog.data?.length);
+  const catalogsReady = integrationCatalogsReady({
+    catalogLoaded: appCatalog.isSuccess,
+    catalogFailed: appCatalog.isError,
+    pluginsLoaded: connections.pluginCatalog.isSuccess,
+    pluginsUnavailable: Boolean(connections.pluginCatalog.data?.unavailableRegistries.length),
+  });
   const me = useQuery(queries.me.queryOptions());
   const bots = useQuery(queries.bots.list.queryOptions());
   const installations = useRegistryInstallations();
@@ -206,7 +217,7 @@ export function CommunityStore({
     if (loadingResults) return <Loading />;
     if (discoverError) return discoverError;
     if (!latest.length)
-      return search && !packageMatch && !appMatch ? (
+      return search && catalogsReady && !packageMatch && !appMatch ? (
         <p className="px-1 text-body text-muted-foreground">
           <Trans>No apps match your search.</Trans>
         </p>
@@ -256,9 +267,8 @@ export function CommunityStore({
         !discoverError &&
         !latest.length &&
         !discover.hasNextPage &&
-        connections.pluginCatalog.isSuccess &&
+        catalogsReady &&
         !catalogEntries.length &&
-        appCatalog.isSuccess &&
         !appMatch
       )
         return (
