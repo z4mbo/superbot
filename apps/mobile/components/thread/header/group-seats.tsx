@@ -1,14 +1,5 @@
-import {
-  avatarEyeRects,
-  avatarIdentitySeed,
-  botEyeInk,
-  ORGANIC_AVATAR_EYES,
-  ORGANIC_AVATAR_VIEWBOX,
-  organicAvatarEyeTilt,
-  organicAvatarPath,
-  SHIPPED_BOT_AVATAR_EYES,
-  SHIPPED_BOT_AVATAR_VIEWBOX,
-} from "@rakazo/core";
+import { BOT_MARK_VIEWBOX, botMarkLookFor, botMarkRestDrawing, botMarkRestPath } from "@rakazo/core";
+import type { ResolvedAppearance } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { memo, useId } from "react";
 import type { ColorValue } from "react-native";
@@ -24,7 +15,8 @@ import Svg, {
   Rect,
   Text as SvgText,
 } from "react-native-svg";
-import { mobileBotAvatarPresentation } from "../../../lib/bots/bot-avatar";
+import type { BotLook } from "../../../lib/bots/bot-look";
+import { useBotLooks } from "../../../lib/bots/bot-look";
 import type { GroupSeat } from "../../../lib/bots/group-seats";
 import {
   GROUP_SEAT_SIZE,
@@ -33,7 +25,8 @@ import {
   groupSeats,
   groupSeatsWidth,
 } from "../../../lib/bots/group-seats";
-import { native, useMobileTokens, useResolvedAppearance } from "../../../lib/native/native";
+import { native, useResolvedAppearance } from "../../../lib/native/native";
+import { botMarkInkColor } from "../../bots/bot-mark";
 
 type SeatMember = { botId?: string; name?: string; color: string };
 
@@ -58,16 +51,16 @@ export const GroupSeats = memo(function GroupSeats({
   size?: number;
 }) {
   const id = useId().replace(/:/g, "");
-  // Redraws the faint "+N" when the appearance changes.
-  useResolvedAppearance();
-  const page = useMobileTokens();
+  // Redraws the inks and the faint "+N" when the appearance changes.
+  const appearance = useResolvedAppearance();
+  const looks = useBotLooks();
   const seats = groupSeats(members);
   const step = groupSeatStep(size);
   const gap = groupSeatGap(size);
   const width = groupSeatsWidth(seats.length, size);
   const arts = seats.map((seat, index) =>
     seat.kind === "member"
-      ? seatArt(seat.member, size, `${id}-${index}`, page)
+      ? seatArt(seat.member, size, `${id}-${index}`, appearance, looks)
       : markArt(seat, size, native.systemTertiaryLabel),
   );
   const placed = (index: number, art: SeatArt) => {
@@ -150,16 +143,26 @@ function markArt(
   return { box: [0, 0, size], outline: label, face: label({ fill: color }) };
 }
 
-/** A still face in the member's shape: the same drawing as their avatar at rest. */
+const MARK_BOX = BOT_MARK_VIEWBOX.split(" ").map(Number) as [number, number, number];
+
+/** A still face in the member's look: the same mark as their avatar at rest. */
 function seatArt(
   member: SeatMember,
   size: number,
   key: string,
-  page: { background: string; foreground: string },
+  appearance: ResolvedAppearance,
+  looks: ReadonlyMap<string, BotLook>,
 ): SeatArt {
-  const parsed = mobileBotAvatarPresentation(member.color);
+  const identity = member.botId ?? member.name;
+  const picked = identity ? looks.get(identity) : undefined;
+  const look = botMarkLookFor({
+    color: member.color,
+    identity,
+    lookShape: picked?.lookShape,
+    lookColor: picked?.lookColor,
+  });
   const r = size / 2;
-  if (parsed.kind === "image" && parsed.imageUrl) {
+  if (look.kind === "image") {
     // Drawn in points, so the photo keeps its full resolution.
     return {
       box: [0, 0, size],
@@ -172,7 +175,7 @@ function seatArt(
           {/* A plain circle holds the photo's place while it loads, as on the avatar. */}
           <Circle cx={r} cy={r} r={r} fill={native.fill} />
           <Image
-            href={{ uri: parsed.imageUrl }}
+            href={{ uri: look.imageUrl }}
             width={size}
             height={size}
             preserveAspectRatio="xMidYMid slice"
@@ -182,43 +185,16 @@ function seatArt(
       ),
     };
   }
-  if (parsed.kind === "shape") {
-    const [x, y, units] = SHIPPED_BOT_AVATAR_VIEWBOX.split(" ").map(Number) as [
-      number,
-      number,
-      number,
-    ];
-    return {
-      box: [x, y, units],
-      outline: (paint) => <Path d={parsed.shapePath} {...paint} />,
-      face: (
-        <>
-          <Path d={parsed.shapePath} fill={parsed.color} />
-          <G fill={botEyeInk(parsed.color, page)}>
-            {avatarEyeRects(SHIPPED_BOT_AVATAR_EYES).map((rect) => (
-              <Rect key={rect.x} {...rect} />
-            ))}
-          </G>
-        </>
-      ),
-    };
-  }
-  const color = parsed.kind === "color" ? parsed.color : member.color;
-  const seed = avatarIdentitySeed(member.botId ?? member.name ?? color);
-  const outline = organicAvatarPath(seed);
-  const [x, y, units] = ORGANIC_AVATAR_VIEWBOX.split(" ").map(Number) as [number, number, number];
+  const body = botMarkRestDrawing(look.shape).body;
   return {
-    box: [x, y, units],
-    outline: (paint) => <Path d={outline} {...paint} />,
+    box: MARK_BOX,
+    outline: (paint) => <Path d={body} {...paint} />,
     face: (
-      <>
-        <Path d={outline} fill={color} />
-        <G transform={`rotate(${organicAvatarEyeTilt(seed)})`} fill={botEyeInk(color, page)}>
-          {avatarEyeRects(ORGANIC_AVATAR_EYES).map((rect) => (
-            <Rect key={rect.x} {...rect} />
-          ))}
-        </G>
-      </>
+      <Path
+        d={botMarkRestPath(look.shape)}
+        fillRule="evenodd"
+        fill={botMarkInkColor(look.ink, appearance)}
+      />
     ),
   };
 }
