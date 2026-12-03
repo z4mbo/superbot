@@ -1,10 +1,10 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Rakazo korzysta z aparatu, aby umożliwić dołączanie zdjęć do wiadomości do bota.",
-    "NSPhotoLibraryUsageDescription": "Rakazo korzysta z biblioteki zdjęć, aby umożliwić dołączanie obrazów do wiadomości do bota.",
-    "NSLocalNetworkUsageDescription": "Rakazo łączy się z własnym serwerem Rakazo w Twojej sieci lokalnej.",
-    "NSMicrophoneUsageDescription": "Rakazo korzysta z mikrofonu podczas rozmów głosowych z botami.",
-    "NSSpeechRecognitionUsageDescription": "Rakazo zamienia Twoją mowę na wiadomości podczas rozmów głosowych.",
-    "NSFaceIDUsageDescription": "Zezwól Rakazo na korzystanie z Face ID."
+    "NSCameraUsageDescription": "Superbot korzysta z aparatu, aby umożliwić dołączanie zdjęć do wiadomości do bota.",
+    "NSPhotoLibraryUsageDescription": "Superbot korzysta z biblioteki zdjęć, aby umożliwić dołączanie obrazów do wiadomości do bota.",
+    "NSLocalNetworkUsageDescription": "Superbot łączy się z własnym serwerem Superbot w Twojej sieci lokalnej.",
+    "NSMicrophoneUsageDescription": "Superbot korzysta z mikrofonu podczas rozmów głosowych z botami.",
+    "NSSpeechRecognitionUsageDescription": "Superbot zamienia Twoją mowę na wiadomości podczas rozmów głosowych.",
+    "NSFaceIDUsageDescription": "Zezwól Superbot na korzystanie z Face ID."
   }
 }

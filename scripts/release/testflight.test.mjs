@@ -90,23 +90,15 @@ test("all targets, the share group and the update service follow the fork; Andro
     {
       RakazoWatch: `${env.IOS_BUNDLE_ID}.watchkitapp`,
       RakazoWidgets: `${env.IOS_BUNDLE_ID}.widgets`,
-      AgentNotifications: `${env.IOS_BUNDLE_ID}.notifications`,
-      "expo-sharing-extension": `${env.IOS_BUNDLE_ID}.expo-sharing-extension`,
     },
   );
-  const group = `group.${env.IOS_BUNDLE_ID}`;
-  assert.equal(
-    expo.plugins.find((plugin) => plugin[0] === "expo-sharing")[1].ios.appGroupId,
-    group,
-  );
-  assert.deepEqual(
-    targets.find((target) => target.targetName === "expo-sharing-extension").entitlements[
-      "com.apple.security.application-groups"
-    ],
-    [group],
-  );
   const profile = read(dir, "eas.json").build.testflight;
-  assert.equal(profile.env.EXPO_PUBLIC_API_URL, env.EXPO_PUBLIC_API_URL);
+  // The share group and the communication notifications turn on through the build environment.
+  assert.deepEqual(profile.env, {
+    EXPO_PUBLIC_API_URL: env.EXPO_PUBLIC_API_URL,
+    SUPERBOT_APP_GROUP: `group.${env.IOS_BUNDLE_ID}`,
+    SUPERBOT_COMMUNICATION_NOTIFICATIONS: "1",
+  });
   assert.equal(profile.channel, "testflight");
   assert.equal(profile.distribution, "store");
   assert.deepEqual(profile.ios, {

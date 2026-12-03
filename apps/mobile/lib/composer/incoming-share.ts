@@ -1,4 +1,4 @@
-import { applicationId } from "expo-application";
+import Constants from "expo-constants";
 import type { Directory } from "expo-file-system";
 import { File, Paths } from "expo-file-system";
 import type { SharePayload } from "expo-sharing";
@@ -19,11 +19,12 @@ let pending: IncomingShare | null = null;
 let expiry: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
-/** Only iOS builds that include the share extension have its container. */
+/** Only iOS builds that include the share extension have its app group (app.config.ts). */
 function iosShareContainer(): Directory | null {
-  if (Platform.OS !== "ios" || !applicationId) return null;
+  const appGroup: unknown = Constants.expoConfig?.extra?.appGroup;
+  if (Platform.OS !== "ios" || typeof appGroup !== "string" || !appGroup) return null;
   try {
-    return Paths.appleSharedContainers[`group.${applicationId}`] ?? null;
+    return Paths.appleSharedContainers[appGroup] ?? null;
   } catch {
     return null;
   }

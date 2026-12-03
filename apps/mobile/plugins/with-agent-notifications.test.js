@@ -60,19 +60,6 @@ it("embeds one notification extension whose version follows the app across prebu
   }
 });
 
-it("lists the extension for EAS signing with the communication entitlement", () => {
-  const app = JSON.parse(readFileSync(join(__dirname, "..", "app.json"), "utf8")).expo;
-  const extension = app.extra.eas.build.experimental.ios.appExtensions.find(
-    (entry) => entry.targetName === "AgentNotifications",
-  );
-  expect(extension).toEqual({
-    targetName: "AgentNotifications",
-    bundleIdentifier: `${app.ios.bundleIdentifier}.notifications`,
-    entitlements: { "com.apple.developer.usernotifications.communication": true },
-  });
-  expect(app.ios.entitlements["com.apple.developer.usernotifications.communication"]).toBe(true);
-});
-
 it("gives the extension its own Info.plist reference and a bundle name", () => {
   const directory = mkdtempSync(join(tmpdir(), "rakazo-notification-plist-"));
   try {
@@ -89,7 +76,10 @@ it("gives the extension its own Info.plist reference and a bundle name", () => {
     project.parseSync();
     // Another extension's group already holds a file named Info.plist, as the widget's does.
     const widget = project.addPbxGroup(["Info.plist"], "Widget", "Widget");
-    addNotificationExtension(project, directory, { ios: { bundleIdentifier: "test.example.app" } });
+    addNotificationExtension(project, directory, {
+      name: "Bots & Co",
+      ios: { bundleIdentifier: "test.example.app" },
+    });
     const groups = Object.values(project.hash.project.objects.PBXGroup).filter(
       (group) => typeof group === "object",
     );
@@ -100,9 +90,9 @@ it("gives the extension its own Info.plist reference and a bundle name", () => {
       group.children?.some((child) => child.value === plist.value),
     );
     expect(members).toHaveLength(1);
-    expect(readFileSync(join(directory, "AgentNotifications/Info.plist"), "utf8")).toContain(
-      "<key>CFBundleName</key>",
-    );
+    const info = readFileSync(join(directory, "AgentNotifications/Info.plist"), "utf8");
+    expect(info).toContain("<key>CFBundleName</key>");
+    expect(info).toContain("<key>CFBundleDisplayName</key><string>Bots &amp; Co</string>");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

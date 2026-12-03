@@ -59,26 +59,24 @@ export function configureTestFlight(dir, env) {
   expo.updates.url = `https://u.expo.dev/${projectId}`;
   expo.ios.bundleIdentifier = bundle;
   expo.ios.appleTeamId = team;
-  const sharing = expo.plugins.find(
-    (plugin) => Array.isArray(plugin) && plugin[0] === "expo-sharing",
-  );
+  // apps/mobile/app.config.ts adds the share and notification extensions from these.
   const group = `group.${bundle}`;
-  sharing[1].ios.appGroupId = group;
   for (const extension of expo.extra.eas.build.experimental.ios.appExtensions) {
     if (!extension.bundleIdentifier.startsWith(`${originalBundle}.`)) {
       throw new Error("An iOS extension does not belong to the application bundle.");
     }
     extension.bundleIdentifier = bundle + extension.bundleIdentifier.slice(originalBundle.length);
-    if (extension.targetName === "expo-sharing-extension") {
-      extension.entitlements["com.apple.security.application-groups"] = [group];
-    }
   }
   eas.build.testflight = {
     extends: "production",
     distribution: "store",
     ios: { credentialsSource: "remote", simulator: false, withoutCredentials: false },
     channel: "testflight",
-    env: { EXPO_PUBLIC_API_URL: url.origin },
+    env: {
+      EXPO_PUBLIC_API_URL: url.origin,
+      SUPERBOT_APP_GROUP: group,
+      SUPERBOT_COMMUNICATION_NOTIFICATIONS: "1",
+    },
   };
   writeJson(appPath, app);
   writeJson(easPath, eas);

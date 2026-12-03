@@ -9,8 +9,16 @@ const state = vi.hoisted(() => ({
   remove: vi.fn(),
   // The iOS app group container; null on Android and on iOS builds without the extension.
   container: null as { uri: string; files: string[] } | null,
+  // The app group app.config.ts names; absent from builds without the share extension.
+  appGroup: "group.org.example.fork" as string | undefined,
 }));
-vi.mock("expo-application", () => ({ applicationId: "org.example.fork" }));
+vi.mock("expo-constants", () => ({
+  default: {
+    get expoConfig() {
+      return { extra: { appGroup: state.appGroup } };
+    },
+  },
+}));
 vi.mock("react-native", () => ({
   Platform: {
     get OS() {
@@ -78,6 +86,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   state.os = "android";
   state.container = null;
+  state.appGroup = "group.org.example.fork";
   cancelIncomingShare();
   state.payloads = [];
   vi.clearAllMocks();
@@ -192,6 +201,12 @@ describe("incoming share on iOS", () => {
   beforeEach(() => {
     state.os = "ios";
     state.container = { uri: GROUP, files: [] };
+  });
+  it("ignores shares when the build has no app group", () => {
+    state.appGroup = undefined;
+    receiveIos(["a.png"]);
+    expect(hasIncomingShare()).toBe(false);
+    expect(state.clear).not.toHaveBeenCalled();
   });
   it("receives files the extension copied and hands them off once", () => {
     receiveIos(["a.png", "b.pdf"]);
