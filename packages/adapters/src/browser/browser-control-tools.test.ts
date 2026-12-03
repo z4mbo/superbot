@@ -217,6 +217,18 @@ describe("browser_dialog", () => {
     return { browser, opened };
   }
 
+  /** The approval the request step writes from a status read, as the card shows it. */
+  async function approvalOf(browser: FakeBrowserProvider) {
+    const status = await browser.dialog(computer, { action: "status" }, context);
+    return dialogApprovalOf({
+      type: status.dialog,
+      message: status.message,
+      tab: status.tab,
+      url: status.url,
+      id: status.dialogId,
+    })!;
+  }
+
   it("parses only accept and dismiss, and prompt text only to accept", () => {
     expect(parseDialogCall({ action: "accept", prompt_text: "Ada" })).toEqual({
       action: "accept",
@@ -288,6 +300,8 @@ describe("browser_dialog", () => {
     "leaves a %s open unless the user approved that very dialog",
     async (type) => {
       const { browser } = await withDialog(type, "Place the order for $5?");
+      const seen = await approvalOf(browser);
+      expect(seen).toMatchObject({ type, tab: "c1::b1", url, id: expect.any(String) });
       const unasked = await browserDialogFromTool(browser, computer, context, {
         action: "accept",
       });
@@ -301,7 +315,7 @@ describe("browser_dialog", () => {
         computer,
         context,
         { action: "accept" },
-        { approved: { type, message: "Delete the account?" } },
+        { approved: { ...seen, message: "Delete the account?" } },
       );
       expect(other).toMatchObject({ ok: false, error: expect.stringContaining("not the one") });
       expect(browser.sessions.peek("c1::b1")?.dialog).toBeDefined();
@@ -310,7 +324,7 @@ describe("browser_dialog", () => {
         computer,
         context,
         { action: "accept", ...(type === "prompt" ? { prompt_text: "Ada" } : {}) },
-        { approved: { type, message: "Place the order for $5?" } },
+        { approved: seen },
       );
       expect(approved).toMatchObject({ ok: true, answered: true, dialog: type });
       expect(browser.sessions.peek("c1::b1")?.dialogAnswers.at(-1)).toEqual({
@@ -321,6 +335,37 @@ describe("browser_dialog", () => {
       });
     },
   );
+
+  it("never accepts a dialog that replaced the approved one, even with the same words", async () => {
+    const { browser } = await withDialog("confirm", "Place the order for $5?");
+    const seen = await approvalOf(browser);
+    const session = browser.sessions.peek("c1::b1")!;
+    for (const approved of [
+      { ...seen, url: "https://other.example.test/pay" },
+      { ...seen, tab: "another-tab" },
+    ]) {
+      const result = await browserDialogFromTool(
+        browser,
+        computer,
+        context,
+        { action: "accept" },
+        { approved },
+      );
+      expect(result).toMatchObject({ ok: false, error: expect.stringContaining("not the one") });
+    }
+    // The page closes that dialog and opens another just like it.
+    session.dialog = { type: "confirm", message: "Place the order for $5?" };
+    const replaced = await browserDialogFromTool(
+      browser,
+      computer,
+      context,
+      { action: "accept" },
+      { approved: seen },
+    );
+    expect(replaced).toMatchObject({ ok: false, error: expect.stringContaining("not the one") });
+    expect(session.dialog).toBeDefined();
+    expect(session.dialogAnswers).toEqual([]);
+  });
 
   it("treats the dialog's message as outside text: the run's secrets are hidden in it", async () => {
     const secret = "fake-run-secret-9";
@@ -336,11 +381,16 @@ describe("browser_dialog", () => {
   });
 
   it("reads a stored approval only in its known shape", () => {
-    expect(dialogApprovalOf({ type: "confirm", message: "x".repeat(400) })).toEqual({
+    const where = { tab: "tab-1", url, id: "dialog-1" };
+    expect(dialogApprovalOf({ type: "confirm", message: "x".repeat(400), ...where })).toEqual({
       type: "confirm",
       message: "x".repeat(300),
+      ...where,
     });
-    expect(dialogApprovalOf({ type: "window", message: "x" })).toBeUndefined();
+    // Type and message alone name no dialog in particular.
+    expect(dialogApprovalOf({ type: "confirm", message: "x" })).toBeUndefined();
+    expect(dialogApprovalOf({ type: "confirm", message: "x", ...where, id: "" })).toBeUndefined();
+    expect(dialogApprovalOf({ type: "window", message: "x", ...where })).toBeUndefined();
     expect(dialogApprovalOf({ type: "confirm" })).toBeUndefined();
     expect(dialogApprovalOf("confirm")).toBeUndefined();
   });
@@ -355,6 +405,30 @@ describe("browser_dialog", () => {
     expect(
       await browserDialogFromTool(failing, live, context, { action: "dismiss" }),
     ).toMatchObject({ ok: false, uncertain: true });
+  });
+
+  it("reads which tab and dialog the live helper found, for the approval to name", async () => {
+    const provider = new ComputerBrowserProvider({
+      liveDriver: async () => ({
+        ok: true,
+        url,
+        title: "Cart",
+        dialog: "confirm",
+        message: "Delete?",
+        tab: "tab-1",
+        dialogId: "dialog-1",
+      }),
+    });
+    const live = { ...computer, kind: "docker" } as ComputerRef;
+    expect(await provider.dialog(live, { action: "status" }, context)).toMatchObject({
+      dialog: "confirm",
+      tab: "tab-1",
+      dialogId: "dialog-1",
+      url,
+    });
+    const answered = await provider.dialog(live, { action: "dismiss" }, context);
+    expect(answered).not.toHaveProperty("tab");
+    expect(answered).not.toHaveProperty("dialogId");
   });
 
   it("sends the live helper what to accept, and never a dialog the user did not approve", async () => {
@@ -372,7 +446,7 @@ describe("browser_dialog", () => {
       live,
       context,
       { action: "accept", prompt_text: "Ada" },
-      { approved: { type: "prompt", message: "Name?" } },
+      { approved: { type: "prompt", message: "Name?", tab: "tab-1", url, id: "dialog-1" } },
     );
     await browserDialogFromTool(provider, live, context, { action: "dismiss" });
     expect(sent).toEqual([
@@ -381,7 +455,7 @@ describe("browser_dialog", () => {
         command: "dialog",
         action: "accept",
         text: "Ada",
-        expect: { type: "prompt", message: "Name?" },
+        expect: { type: "prompt", message: "Name?", tab: "tab-1", url, id: "dialog-1" },
       },
       { command: "dialog", action: "dismiss" },
     ]);

@@ -53,8 +53,9 @@ process stops when its computer goes to sleep or is rebuilt, and the bot sees th
 When a page opens a JavaScript dialog, the page tools report it instead of waiting on it, and the
 bot answers it with `browser_dialog`. It dismisses any dialog, and accepts an alert or "Leave
 site?", by itself. Accepting a confirm or a prompt can submit what the page asks about, so the bot
-asks you first and shows the dialog's message; it accepts only that same dialog. A dialog left open
-stays on the screen for you or the bot's next page step.
+asks you first and shows the dialog's message; it accepts only that same dialog, in the same tab and
+on the same page, never one that replaced it. A dialog left open stays on the screen for you or the
+bot's next page step.
 
 For what the page tools cannot do, the bot can send one Chrome DevTools Protocol command to the tab
 it opened with `browser_cdp`. Reading the page's structure runs at once; running script, sending

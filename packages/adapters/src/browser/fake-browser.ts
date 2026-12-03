@@ -191,14 +191,25 @@ export class FakeBrowserProvider implements BrowserProvider {
     if (!session) return { ok: false, uncertain: false, noPage: true, error: NO_PAGE_OPEN };
     const open = session.dialog;
     const page = { url: session.url, title: session.title };
+    const tab = pageBrowserSessionKey(computer, context);
     if (request.action === "status")
-      return { ok: true, ...page, ...(open ? { dialog: open.type, message: open.message } : {}) };
+      return {
+        ok: true,
+        ...page,
+        ...(open
+          ? { dialog: open.type, message: open.message, tab, dialogId: this.dialogId(open) }
+          : {}),
+      };
     if (!open) return { ok: false, uncertain: false, ...page, error: NO_DIALOG_OPEN };
     const shown = { dialog: open.type, message: open.message };
     if (
       request.action === "accept" &&
       (request.expect
-        ? request.expect.type !== open.type || request.expect.message !== open.message
+        ? request.expect.type !== open.type ||
+          request.expect.message !== open.message ||
+          request.expect.tab !== tab ||
+          request.expect.url !== session.url ||
+          request.expect.id !== this.dialogId(open)
         : request.only && !request.only.includes(open.type))
     ) {
       return {
@@ -218,6 +229,19 @@ export class FakeBrowserProvider implements BrowserProvider {
         : {}),
     });
     return { ok: true, answered: true, ...shown, ...session.snapshot() };
+  }
+
+  private readonly dialogIds = new WeakMap<BrowserDialog, string>();
+  private dialogCount = 1;
+
+  /** An id for each dialog a test opens, as the browser gives each dialog its own. */
+  private dialogId(dialog: BrowserDialog): string {
+    let id = this.dialogIds.get(dialog);
+    if (!id) {
+      id = `dialog-${this.dialogCount++}`;
+      this.dialogIds.set(dialog, id);
+    }
+    return id;
   }
 
   /** Answers from `cdpResults`, and records each command. */

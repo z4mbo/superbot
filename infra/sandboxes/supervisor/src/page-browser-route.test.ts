@@ -507,7 +507,13 @@ it.each([
     command: "dialog",
     action: "accept",
     text: "Ada",
-    expect: { type: "prompt", message: "Name?" },
+    expect: {
+      type: "prompt",
+      message: "Name?",
+      tab: "tab-1",
+      url: "https://shop.example.test/cart",
+      id: "dialog-1",
+    },
   },
   { command: "cdp", method: "DOM.getDocument", params: { depth: 2 } },
 ])("forwards a dialog or protocol command over stdin only: %j", async (body) => {
@@ -524,6 +530,8 @@ it.each([
   { command: "dialog", action: "answer" },
   { command: "dialog", action: "accept", text: "x".repeat(2001) },
   { command: "dialog", action: "accept", expect: { type: "window", message: "" } },
+  // An approval that names no tab, page or dialog approves nothing.
+  { command: "dialog", action: "accept", expect: { type: "confirm", message: "Delete?" } },
   {
     command: "dialog",
     action: "accept",

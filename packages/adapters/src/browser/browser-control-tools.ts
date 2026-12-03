@@ -1,6 +1,6 @@
 import type {
   AdapterContext,
-  BrowserDialog,
+  BrowserDialogApproval,
   BrowserDialogRequest,
   BrowserProvider,
   ComputerRef,
@@ -48,13 +48,19 @@ function refused(message: string) {
   return { ok: false, uncertain: false, error: message };
 }
 
-/** The approval a person gave to accept one confirm or prompt, as stored with the call. */
-export function dialogApprovalOf(value: unknown): BrowserDialog | undefined {
+/**
+ * The approval a person gave to accept one confirm or prompt, as stored with the call. It names the
+ * tab, page and dialog it was given for; without them it approves nothing.
+ */
+export function dialogApprovalOf(value: unknown): BrowserDialogApproval | undefined {
   if (!value || typeof value !== "object") return undefined;
-  const { type, message } = value as Record<string, unknown>;
+  const { type, message, tab, url, id } = value as Record<string, unknown>;
   if (typeof type !== "string" || typeof message !== "string") return undefined;
   if (!(BROWSER_DIALOG_TYPES as readonly string[]).includes(type)) return undefined;
-  return { type, message: message.slice(0, DIALOG_MESSAGE_MAX_CHARS) };
+  if (typeof tab !== "string" || typeof url !== "string" || typeof id !== "string")
+    return undefined;
+  if (!tab || !url || !id) return undefined;
+  return { type, message: message.slice(0, DIALOG_MESSAGE_MAX_CHARS), tab, url, id };
 }
 
 export type DialogToolInput = {
@@ -94,7 +100,7 @@ export async function browserDialogFromTool(
   computer: ComputerRef,
   context: AdapterContext,
   args: Record<string, unknown>,
-  options: PageToolOptions & { approved?: BrowserDialog; redactions?: () => string[] } = {},
+  options: PageToolOptions & { approved?: BrowserDialogApproval; redactions?: () => string[] } = {},
 ) {
   const input = parseDialogCall(args);
   if ("error" in input) return refused(input.error);

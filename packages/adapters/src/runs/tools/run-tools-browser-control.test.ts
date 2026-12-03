@@ -282,7 +282,13 @@ describe("browser_dialog approvals", () => {
         expect(decided.request.args).toEqual({
           action: "accept",
           ...(type === "prompt" ? { prompt_text: "Ada" } : {}),
-          dialogApproval: { type, message: "Place the order for $5?" },
+          dialogApproval: {
+            type,
+            message: "Place the order for $5?",
+            tab: "c1::b1",
+            url,
+            id: expect.any(String),
+          },
         });
         expect(decided.request.fleetSummary).toEqual({
           title: "Accept the dialog on example.test?",
@@ -312,8 +318,28 @@ describe("browser_dialog approvals", () => {
     );
     expect(decided.request.args).toEqual({
       action: "accept",
-      dialogApproval: { type: "confirm", message: "Delete?" },
+      dialogApproval: {
+        type: "confirm",
+        message: "Delete?",
+        tab: "c1::b1",
+        url,
+        id: expect.any(String),
+      },
     });
+  });
+
+  it("refuses to hold a dialog for approval when the browser cannot say which one it is", async () => {
+    const browser = await pageWithDialog({ type: "confirm", message: "Delete?" });
+    const status = browser.dialog.bind(browser);
+    browser.dialog = async (...args) => {
+      const { tab: _tab, dialogId: _id, ...rest } = await status(...args);
+      return rest;
+    };
+    const req = request("browser_dialog", { action: "accept" });
+    expect(await prepareToolRequest(harness(browser) as never, req)).toEqual({
+      error: expect.stringContaining("could not say which dialog"),
+    });
+    expect(req.heldForApproval).toBe(false);
   });
 
   it("refuses an approved replay that carries no approval while a confirm is open", async () => {
@@ -375,21 +401,37 @@ describe("browserControlTool", () => {
   });
   const text = (result: unknown) => JSON.stringify(result);
 
+  /** The arguments the request step writes for accepting the open dialog, as the card shows it. */
+  async function approvedArgs(browser: FakeBrowserProvider) {
+    const decided = await decide("browser_dialog", { action: "accept" }, { browser });
+    return decided.request.args;
+  }
+
   it("answers the open dialog with the approval the request step wrote", async () => {
     const browser = await pageWithDialog({ type: "confirm", message: "Delete?" });
     const ctx = harness(browser);
     const result = await browserControlTool(
       ctx as never,
-      call("browser_dialog", {
-        action: "accept",
-        dialogApproval: { type: "confirm", message: "Delete?" },
-      }) as never,
+      call("browser_dialog", await approvedArgs(browser)) as never,
     );
     expect(text(result)).toContain('"answered":true');
     expect(ctx.computer.checkpoint.markDirty).toHaveBeenCalled();
     expect(browser.sessions.peek("c1::b1")?.dialogAnswers).toEqual([
       { type: "confirm", message: "Delete?", action: "accept" },
     ]);
+  });
+
+  it("leaves open a dialog that replaced the approved one, even with the same words", async () => {
+    const browser = await pageWithDialog({ type: "confirm", message: "Delete?" });
+    const ctx = harness(browser);
+    const args = await approvedArgs(browser);
+    // While the card waits, the page closes that dialog and opens another just like it.
+    const session = browser.sessions.peek("c1::b1")!;
+    session.dialog = { type: "confirm", message: "Delete?" };
+    const result = await browserControlTool(ctx as never, call("browser_dialog", args) as never);
+    expect(text(result)).toContain("not the one the user approved");
+    expect(session.dialog).toBeDefined();
+    expect(session.dialogAnswers).toEqual([]);
   });
 
   it("sends a read method and hides the run's secrets in what it returns", async () => {

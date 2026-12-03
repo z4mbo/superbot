@@ -1,4 +1,4 @@
-import type { BrowserDialog } from "@rakazo/adapter-kit";
+import type { BrowserDialog, BrowserDialogApproval } from "@rakazo/adapter-kit";
 import { redactSecrets } from "@rakazo/core";
 import { urlSite } from "@rakazo/core/egress";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
@@ -52,11 +52,14 @@ function dialogSummary(dialog: BrowserDialog & { site?: string }, text: string |
   } satisfies FleetCardSummary;
 }
 
-/** The dialog the page has open now, as the browser reports it, or none when it cannot tell. */
+/**
+ * The dialog the page has open now, as the browser reports it, or none when it cannot tell. It names
+ * the tab, page and dialog when the browser does, so an approval holds for that dialog only.
+ */
 async function openDialog(
   ctx: RunContext,
   name: string,
-): Promise<(BrowserDialog & { site?: string }) | undefined> {
+): Promise<(BrowserDialog & Partial<BrowserDialogApproval> & { site?: string }) | undefined> {
   const { browser } = ctx.providers;
   if (!browser.dialog || !ctx.computer.pageBrowserAllowed || ctx.computer.heldForTakeover)
     return undefined;
@@ -74,6 +77,9 @@ async function openDialog(
       // Stored with the approval and compared with the page's own text: a secret the page echoes
       // makes the two differ, and the dialog is then left open.
       message: redactSecrets(status.message ?? "", ctx.secrets).slice(0, DIALOG_MESSAGE_MAX_CHARS),
+      ...(status.tab ? { tab: status.tab } : {}),
+      ...(status.url ? { url: status.url } : {}),
+      ...(status.dialogId ? { id: status.dialogId } : {}),
       ...(site ? { site } : {}),
     };
   } catch {
@@ -129,7 +135,13 @@ export async function prepareBrowserControlRequest(
           "dialog_not_approved",
           "The user has not approved accepting this dialog, so it was left open. Call browser_dialog again; that asks the user.",
         );
-      args = { ...args, dialogApproval: { type: open.type, message: open.message } };
+      const approval = approved ?? dialogApprovalOf(open);
+      if (!approval)
+        return refusal(
+          "dialog_unidentified",
+          "The browser could not say which dialog this is, so it can't be approved and was left open. Use request_takeover so the user can answer it.",
+        );
+      args = { ...args, dialogApproval: approval };
       request.heldForApproval = true;
       request.personEveryTime = true;
       request.fleetSummary = dialogSummary(open, input.text);

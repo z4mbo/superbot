@@ -2759,14 +2759,20 @@ class PageControlTest(unittest.TestCase):
     WHERE = {"url": "https://shop.example.test/cart", "title": "Cart"}
     AFTER = {"url": "https://shop.example.test/done", "title": "Done", "tree": "Done", "elements": []}
 
-    def answer(self, args, dialog=None):
+    def answer(self, args, dialog=None, *, where=None, tab="tab-1", entry="7"):
         browser = FakeAgentBrowser()
         browser.dialog = dialog
-        current = page(browser)
+        current = helper.PageBrowser(9222, tab, browser)
         sent = [False]
         with patch.object(current, "snapshot", return_value=dict(self.AFTER)):
-            result = helper.answer_dialog(current, args, dict(self.WHERE), sent)
+            result = helper.answer_dialog(current, args, dict(where or self.WHERE), sent, entry)
         return result, browser, sent[0]
+
+    def approval(self, dialog, **options):
+        """The approval the server writes from a status read, as the user sees it on the card."""
+        status, _, _ = self.answer({"action": "status"}, dict(dialog), **options)
+        return {"type": status["dialog"], "message": status["message"], "tab": status["tab"], "url": status["url"],
+                "id": status["dialogId"]}
 
     def test_with_no_dialog_open_status_reads_the_page_and_an_answer_is_refused_unsent(self):
         result, browser, sent = self.answer({"action": "status"})
@@ -2778,7 +2784,9 @@ class PageControlTest(unittest.TestCase):
 
     def test_status_names_the_open_dialog_and_its_message(self):
         result, _, sent = self.answer({"action": "status"}, {"type": "confirm", "message": "Place the order?"})
-        self.assertEqual((result["dialog"], result["message"], result["url"]), ("confirm", "Place the order?", self.WHERE["url"]))
+        self.assertEqual((result["dialog"], result["message"], result["url"], result["tab"]),
+                         ("confirm", "Place the order?", self.WHERE["url"], "tab-1"))
+        self.assertTrue(result["dialogId"])
         self.assertFalse(sent)
 
     def test_a_confirm_is_not_accepted_without_the_users_approval(self):
@@ -2796,14 +2804,51 @@ class PageControlTest(unittest.TestCase):
 
     def test_an_approved_confirm_is_accepted_only_while_it_is_the_same_dialog(self):
         dialog = {"type": "confirm", "message": "Place the order?"}
-        result, browser, sent = self.answer({"action": "accept", "expect": {"type": "confirm", "message": "Delete everything?"}}, dict(dialog))
+        approved = self.approval(dialog)
+        other = self.approval({"type": "confirm", "message": "Delete everything?"})
+        result, browser, sent = self.answer({"action": "accept", "expect": other}, dict(dialog))
         self.assertEqual(result["error"], helper.DIALOG_CHANGED)
         self.assertEqual(browser.dialog, dialog)
+        # Type and message alone approve nothing.
         result, browser, sent = self.answer({"action": "accept", "expect": dict(dialog)}, dict(dialog))
+        self.assertEqual(result["error"], helper.DIALOG_CHANGED)
+        self.assertFalse(sent)
+        result, browser, sent = self.answer({"action": "accept", "expect": approved}, dict(dialog))
         self.assertEqual((result["ok"], result["answered"], result["dialog"], result["url"]), (True, True, "confirm", self.AFTER["url"]))
         self.assertIn(["dialog", "accept"], browser.sent)
         self.assertIsNone(browser.dialog)
         self.assertTrue(sent)
+
+    def test_an_approval_never_answers_a_dialog_that_replaced_the_one_the_user_saw(self):
+        dialog = {"type": "confirm", "message": "Place the order?"}
+        approved = self.approval(dialog)
+        elsewhere = {"url": "https://other.example.test/pay", "title": "Pay"}
+        for replaced in ({"where": elsewhere},  # the same words on another site
+                         {"tab": "tab-2"},  # in another tab
+                         {"entry": "8"},  # on a later page at the same address
+                         {"where": {"url": "", "title": ""}}):  # where the tab could not be read
+            result, browser, sent = self.answer({"action": "accept", "expect": approved}, dict(dialog), **replaced)
+            self.assertEqual((result["ok"], result["error"]), (False, helper.DIALOG_CHANGED), replaced)
+            self.assertEqual(browser.dialog, dialog)
+            self.assertNotIn(["dialog", "accept"], browser.sent)
+            self.assertFalse(sent)
+        for key in ("tab", "url", "id"):
+            partial = {k: v for k, v in approved.items() if k != key}
+            result, _, sent = self.answer({"action": "accept", "expect": partial}, dict(dialog))
+            self.assertEqual(result["error"], helper.DIALOG_CHANGED, key)
+            self.assertFalse(sent)
+
+    def test_the_page_is_named_by_its_history_entry_which_a_blocked_page_cannot_hold_up(self):
+        history = {"currentIndex": 1, "entries": [{"id": 4}, {"id": 9}]}
+        client = FakeCdp({"Page.getNavigationHistory": history})
+        with patch.object(helper, "discover_ws_url", return_value="ws://x"), \
+                patch.object(helper.page_secrets, "CdpClient", return_value=client):
+            self.assertEqual(helper.navigation_entry(9222, "tab-1"), "9")
+        self.assertTrue(client.closed)
+        self.assertIn(("Target.detachFromTarget", {"sessionId": "session-1"}, None), client.calls)
+        with patch.object(helper, "discover_ws_url", return_value="ws://x"), \
+                patch.object(helper.page_secrets, "CdpClient", return_value=FakeCdp()):
+            self.assertEqual(helper.navigation_entry(9222, "tab-1"), "")
 
     def test_an_alert_or_leave_site_dialog_is_accepted_unasked_and_any_dialog_can_be_dismissed(self):
         for kind in ("alert", "beforeunload"):
@@ -2817,9 +2862,10 @@ class PageControlTest(unittest.TestCase):
 
     def test_prompt_text_is_typed_only_into_a_prompt_and_capped(self):
         dialog = {"type": "prompt", "message": "Your name?"}
-        result, browser, _ = self.answer({"action": "accept", "expect": dict(dialog), "text": "Ada"}, dict(dialog))
+        approved = self.approval(dialog)
+        result, browser, _ = self.answer({"action": "accept", "expect": approved, "text": "Ada"}, dict(dialog))
         self.assertIn(["dialog", "accept", "Ada"], browser.sent)
-        _, browser, _ = self.answer({"action": "accept", "expect": dict(dialog), "text": "x" * 5000}, dict(dialog))
+        _, browser, _ = self.answer({"action": "accept", "expect": approved, "text": "x" * 5000}, dict(dialog))
         self.assertIn(["dialog", "accept", "x" * helper.DIALOG_TEXT_CHARS], browser.sent)
         _, browser, _ = self.answer({"action": "accept", "only": ["alert"], "text": "Ada"}, {"type": "alert", "message": ""})
         self.assertIn(["dialog", "accept"], browser.sent)
@@ -2828,7 +2874,9 @@ class PageControlTest(unittest.TestCase):
         long = "a" * 1000
         result, _, _ = self.answer({"action": "status"}, {"type": "confirm", "message": long})
         self.assertEqual(result["message"], "a" * helper.DIALOG_MESSAGE_CHARS)
-        result, _, _ = self.answer({"action": "accept", "expect": {"type": "confirm", "message": "a" * 300}}, {"type": "confirm", "message": long})
+        approved = self.approval({"type": "confirm", "message": long})
+        self.assertEqual(approved["message"], "a" * 300)
+        result, _, _ = self.answer({"action": "accept", "expect": approved}, {"type": "confirm", "message": long})
         self.assertTrue(result["answered"])
 
     def control(self, command, args, *, closed=False, tabs=None, ab=None, client=None):

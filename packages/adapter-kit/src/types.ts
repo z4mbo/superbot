@@ -1733,13 +1733,24 @@ export interface BrowserDialog {
   message: string;
 }
 
+/**
+ * The one dialog a person approved accepting: the tab it is open in, that tab's address, and the
+ * browser's id for that dialog. A dialog in another tab, on another page or opened later never
+ * matches, even with the same type and message.
+ */
+export interface BrowserDialogApproval extends BrowserDialog {
+  tab: string;
+  url: string;
+  id: string;
+}
+
 export interface BrowserDialogRequest {
   /** status only reads the open dialog; accept and dismiss answer it. */
   action: "status" | "accept" | "dismiss";
   /** Typed into a prompt dialog before it is accepted. */
   text?: string;
   /** Accept only this dialog, as a person approved it; any other is left open. */
-  expect?: BrowserDialog;
+  expect?: BrowserDialogApproval;
   /** Accept only a dialog of these types; any other is left open. */
   only?: string[];
   signal?: AbortSignal;
@@ -1750,6 +1761,9 @@ export interface BrowserDialogResult {
   /** The type of the dialog that was open, if any. */
   dialog?: string;
   message?: string;
+  /** Read by status: the tab the open dialog is in, and the browser's id for that dialog. */
+  tab?: string;
+  dialogId?: string;
   /** The dialog was answered. */
   answered?: boolean;
   /** The answer may have reached the page although the call failed. */
@@ -1813,7 +1827,7 @@ export type PageBrowserCommand =
       command: "dialog";
       action: BrowserDialogRequest["action"];
       text?: string;
-      expect?: BrowserDialog;
+      expect?: BrowserDialogApproval;
       only?: string[];
     }
   | { command: "cdp"; method: string; params?: Record<string, unknown> };
@@ -1826,6 +1840,9 @@ export type PageBrowserResult = Partial<BrowserSnapshotResult & BrowserActResult
   /** A dialog command: the open dialog's message, and whether it was answered. */
   message?: string;
   answered?: boolean;
+  /** A dialog status: the tab the open dialog is in, and the browser's id for that dialog. */
+  tab?: string;
+  dialogId?: string;
   /** A DevTools protocol command: what it returned, and whether that was cut. */
   result?: unknown;
   truncated?: boolean;

@@ -348,6 +348,11 @@ export class ComputerBrowserProvider implements BrowserProvider {
     const shown = {
       ...(typeof live?.dialog === "string" && live.dialog ? { dialog: live.dialog } : {}),
       ...(typeof live?.message === "string" ? { message: live.message } : {}),
+      // Which tab and dialog the status read, for the approval to name; never shown to the model.
+      ...(request.action === "status" && typeof live?.tab === "string" ? { tab: live.tab } : {}),
+      ...(request.action === "status" && typeof live?.dialogId === "string"
+        ? { dialogId: live.dialogId }
+        : {}),
       ...(typeof live?.url === "string" ? { url: live.url } : {}),
       ...(typeof live?.title === "string" ? { title: live.title } : {}),
       ...(typeof live?.note === "string" ? { note: live.note } : {}),

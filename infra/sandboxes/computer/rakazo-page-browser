@@ -10,6 +10,7 @@ Saved logins, cards and pay tokens go through page_secrets instead.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import math
 import mimetypes
@@ -2674,21 +2675,55 @@ def run_cdp(port: int, target: str, args: dict[str, Any], sent: list[bool]) -> d
     return {"ok": True, "result": result}
 
 
-def answer_dialog(page: PageBrowser, args: dict[str, Any], where: dict[str, str], sent: list[bool]) -> dict[str, Any]:
+def navigation_entry(port: int, target: str) -> str:
+    """The id Chromium gave the tab's current history entry, new for each page the tab opens, so a dialog a later
+    page opens differs from one approved on an earlier page at the same address. The browser answers it, so a
+    dialog blocking the page cannot hold it up; empty when it cannot be read."""
+    with contextlib.suppress(Exception):
+        client = page_secrets.CdpClient(discover_ws_url(port))
+        client.connect()
+        try:
+            session = client.call("Target.attachToTarget", {"targetId": target, "flatten": True}, timeout_s=2.0)["sessionId"]
+            try:
+                history = client.call("Page.getNavigationHistory", {}, session_id=session, timeout_s=2.0)
+            finally:
+                with contextlib.suppress(Exception):
+                    client.call("Target.detachFromTarget", {"sessionId": session}, timeout_s=2.0)
+        finally:
+            client.close()
+        entries, index = history.get("entries") or [], history.get("currentIndex")
+        if isinstance(index, int) and 0 <= index < len(entries):
+            return str(entries[index].get("id") or "")
+    return ""
+
+
+def dialog_id(target: str, url: str, entry: str, kind: str, message: str) -> str:
+    """The id an approval names its dialog by: the tab, its page and the dialog's own text. A dialog in another
+    tab or on another page, even at the same address, has another."""
+    return hashlib.sha256("\0".join((target, url, entry, kind, message)).encode()).hexdigest()[:32]
+
+
+def answer_dialog(page: PageBrowser, args: dict[str, Any], where: dict[str, str], sent: list[bool],
+                  entry: str = "") -> dict[str, Any]:
     """Read the dialog the page has open, or accept or dismiss it. A confirm or prompt is accepted only when
-    it is the one the user approved (expect), or one of the types the caller may accept unasked (only)."""
+    it is the one the user approved (expect: in this tab, at this address, this very dialog), or one of the
+    types the caller may accept unasked (only)."""
     action = args.get("action")
     status = page.dialog()
     if not status:
         return {"ok": True, **where} if action == "status" else {"ok": False, "uncertain": False, "error": NO_DIALOG, **where}
     kind = str(status.get("type") or "")
     shown = {"dialog": kind, "message": str(status.get("message") or "")[:DIALOG_MESSAGE_CHARS]}
+    url = where.get("url") or ""
+    this_dialog = dialog_id(page.target, url, entry, kind, shown["message"])
     if action == "status":
-        return {"ok": True, **where, **shown}
+        return {"ok": True, **where, **shown, "tab": page.target, "dialogId": this_dialog}
     if action == "accept":
         expect, only = args.get("expect"), args.get("only")
         if isinstance(expect, dict):
-            if expect.get("type") != kind or expect.get("message") != shown["message"]:
+            same = (expect.get("type") == kind and expect.get("message") == shown["message"] and url
+                    and expect.get("tab") == page.target and expect.get("url") == url and expect.get("id") == this_dialog)
+            if not same:
                 return {"ok": False, "uncertain": False, "error": DIALOG_CHANGED, **where, **shown}
         elif not isinstance(only, list) or kind not in only:
             return {"ok": False, "uncertain": False, "error": f"Accepting a {kind} dialog needs the user's approval, so it was left open.", **where, **shown}
@@ -2735,7 +2770,7 @@ def run_page_control(command: str, args: dict[str, Any]) -> dict[str, Any]:
         browser = AgentBrowser(port)
         browser.use_tab(target)
         page = PageBrowser(port, target, browser)
-        return answer_dialog(page, args, tab_page(port, target), sent)
+        return answer_dialog(page, args, tab_page(port, target), sent, navigation_entry(port, target))
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "uncertain": sent[0], "error": str(exc)[:500]}
     finally:

@@ -566,7 +566,16 @@ app.post("/computers/:id/browser", async (c) => {
         action: z.enum(["status", "accept", "dismiss"]),
         text: z.string().max(2000).optional(),
         // Accept only this dialog, as the user approved it, or only a dialog of these types.
-        expect: z.object({ type: dialogType, message: z.string().max(300) }).optional(),
+        // The approval names the tab, its address and the dialog it was given for.
+        expect: z
+          .object({
+            type: dialogType,
+            message: z.string().max(300),
+            tab: z.string().min(1).max(200),
+            url: z.string().min(1).max(8192),
+            id: z.string().min(1).max(200),
+          })
+          .optional(),
         only: z.array(dialogType).max(4).optional(),
       }),
       z.object({
