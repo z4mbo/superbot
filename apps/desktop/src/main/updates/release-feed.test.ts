@@ -64,39 +64,49 @@ it("requires every selected platform and rejects feeds naming absent assets", ()
   }
 });
 
-it.each([undefined, "false", "true", "invalid"])("selects release platforms for %j", (setting) => {
-  const workflow = parse(
-    readFileSync(
-      path.resolve(import.meta.dirname, "../../../../../.github/workflows/release-desktop.yml"),
-      "utf8",
-    ),
-  );
-  const step = workflow.jobs.validate.steps.find(
-    (item: { id?: string }) => item.id === "platforms",
-  );
-  const root = mkdtempSync(path.join(os.tmpdir(), "release-platforms-"));
-  try {
-    const output = path.join(root, "output");
-    const result = spawnSync("bash", ["-c", step.run], {
-      env: { ...process.env, MAC_ONLY: setting ?? "", GITHUB_OUTPUT: output },
-    });
-    if (setting === "invalid") {
-      expect(result.status).not.toBe(0);
-    } else {
-      expect(result.status, result.stderr.toString()).toBe(0);
-      const platforms = JSON.parse(
-        readFileSync(output, "utf8")
-          .trim()
-          .replace(/^include=/, ""),
-      );
-      expect(platforms.map((p: { artifact: string }) => p.artifact)).toEqual(
-        setting === "true" ? ["macos"] : ["macos", "linux", "windows"],
-      );
+it.each([
+  ["", "", ["macos", "linux", "windows"]],
+  ["false", "", ["macos", "linux", "windows"]],
+  ["true", "", ["macos"]],
+  ["", "macos,windows", ["macos", "windows"]],
+  ["invalid", "", "DESKTOP_RELEASE_MAC_ONLY must be true or false"],
+  ["", "windows", "DESKTOP_RELEASE_PLATFORMS must be"],
+  ["false", "macos,windows", "Set only one"],
+] as const)(
+  "selects release platforms for MAC_ONLY=%j PLATFORMS=%j",
+  (macOnly, platforms, expected) => {
+    const workflow = parse(
+      readFileSync(
+        path.resolve(import.meta.dirname, "../../../../../.github/workflows/release-desktop.yml"),
+        "utf8",
+      ),
+    );
+    const step = workflow.jobs.validate.steps.find(
+      (item: { id?: string }) => item.id === "platforms",
+    );
+    const root = mkdtempSync(path.join(os.tmpdir(), "release-platforms-"));
+    try {
+      const output = path.join(root, "output");
+      const result = spawnSync("bash", ["-c", step.run], {
+        env: { ...process.env, MAC_ONLY: macOnly, PLATFORMS: platforms, GITHUB_OUTPUT: output },
+      });
+      if (typeof expected === "string") {
+        expect(result.status).toBe(1);
+        expect(result.stderr.toString()).toContain(expected);
+      } else {
+        expect(result.status, result.stderr.toString()).toBe(0);
+        const matrix = JSON.parse(
+          readFileSync(output, "utf8")
+            .trim()
+            .replace(/^include=/, ""),
+        );
+        expect(matrix.map((p: { artifact: string }) => p.artifact)).toEqual(expected);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+  },
+);
 
 describe("release repository feed", () => {
   it.each(["own-app", ".rakazo", "_rakazo", "-rakazo"])(

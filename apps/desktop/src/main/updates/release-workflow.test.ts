@@ -80,17 +80,28 @@ describe("desktop release workflow", () => {
       expect(workflow).toContain(`"-c.win.azureSignOptions.${option}=$`);
     }
     expect(workflow).toContain("is not signed by the configured publisher");
-    expect(workflow).toContain(
-      `include: ${expression("fromJSON(needs.validate.outputs.platforms)")}`,
-    );
-    expect(workflow).toContain(
-      'include="$(node scripts/release/desktop-release.mjs platforms "$MAC_ONLY")"',
-    );
     expect(releaseScript).toContain('{ os: "windows-2022", artifact: "windows" }');
     expect(workflow).not.toContain("windows-2022");
     expect(releaseScript.split("windows-2022")).toHaveLength(2);
     expect(workflow).toContain("test -f release-artifacts/latest.yml");
     expect(workflow).toContain("compgen -G 'release-artifacts/*.exe' >/dev/null");
+  });
+
+  it("builds, collects and verifies the same validated platform selection", () => {
+    expect(workflow).toContain(`MAC_ONLY: ${expression("vars.DESKTOP_RELEASE_MAC_ONLY")}`);
+    expect(workflow).toContain(`PLATFORMS: ${expression("vars.DESKTOP_RELEASE_PLATFORMS")}`);
+    expect(workflow).toContain(
+      'include="$(node scripts/release/desktop-release.mjs platforms "$MAC_ONLY" "$PLATFORMS")"',
+    );
+    const matrix = "fromJSON(needs.validate.outputs.platforms)";
+    expect(workflow).toContain(`include: ${expression(matrix)}`);
+    expect(workflow).toContain(
+      `pattern: desktop-@(${expression(`join(${matrix}.*.artifact, '|')`)})-${expression("needs.validate.outputs.sha")}`,
+    );
+    expect(workflow).toContain(
+      `RELEASE_PLATFORMS: ${expression("needs.validate.outputs.platforms")}`,
+    );
+    expect(workflow).toContain(`jq -r '.[].artifact' <<< "$RELEASE_PLATFORMS"`);
   });
 
   it("signs every Linux AppImage and publishes its signature", () => {

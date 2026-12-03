@@ -60,6 +60,24 @@ test("platforms build every desktop target unless the release is macOS only", ()
   assert.throws(() => releasePlatforms("yes"), /must be true or false/);
 });
 
+test("the explicit platform selection chooses only supported release matrices", () => {
+  assert.deepEqual(releasePlatforms("", "all"), releasePlatforms("false"));
+  assert.deepEqual(releasePlatforms("", "macos"), releasePlatforms("true"));
+  const matrix = execFileSync("node", [script, "platforms", "", "macos,windows"], {
+    encoding: "utf8",
+  });
+  assert.deepEqual(JSON.parse(matrix), [
+    { os: "macos-26", artifact: "macos" },
+    { os: "windows-2022", artifact: "windows" },
+  ]);
+  for (const invalid of ["windows", "macos,linux", "macos,macos", "macos,", "macos, windows"]) {
+    assert.throws(() => releasePlatforms("", invalid), /DESKTOP_RELEASE_PLATFORMS must be/);
+  }
+  for (const legacy of ["true", "false"]) {
+    assert.throws(() => releasePlatforms(legacy, "macos,windows"), /Set only one/);
+  }
+});
+
 test("release notes are the version's changelog section without its heading", () => {
   const changelog = [
     "# Changelog",

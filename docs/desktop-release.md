@@ -4,7 +4,7 @@ The `release-desktop` workflow builds, signs, notarizes, attests, and publishes
 the Superbot desktop app from a `vMAJOR.MINOR.PATCH` tag on `main`. The same
 tag publishes the server images through `publish-server-image`.
 
-Each release carries:
+Each selected platform contributes its installer and update feed:
 
 | Platform | Installer                       | Updates                                                                                                                                                     |
 | -------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -15,6 +15,22 @@ Each release carries:
 The deb is not updated in place: that would need root through a system prompt
 and an unsigned local package install. It reads the same feed, so its users see
 the same "Update available" prompt and release notes as everyone else.
+
+## Choose platforms
+
+Set the repository variable `DESKTOP_RELEASE_PLATFORMS` before tagging:
+
+| Value | Platforms |
+| --- | --- |
+| `all` (default) | macOS, Windows and Linux |
+| `macos,windows` | macOS and Windows; no Linux assets or Linux signing key required |
+| `macos` | macOS only (see [fork distribution](fork-desktop-distribution.md)) |
+
+The existing `DESKTOP_RELEASE_MAC_ONLY` variable still selects macOS for `true`
+and all platforms for `false`. Unset it before setting `DESKTOP_RELEASE_PLATFORMS`;
+validation rejects two selectors or an unsupported value. A partial release becomes
+the latest release without an update feed for omitted platforms. Choose it only
+if you don't distribute to those platforms.
 
 ## Credentials
 
@@ -37,7 +53,6 @@ them. Every build job runs in the `desktop-release` environment.
 | `DESKTOP_WIN_PUBLISHER`            | Variable    | Windows  | Yes      | The certificate's common name, exactly as validated; updates must match it                                          |
 | `desktop-release`                  | Environment | Windows  | Yes      | The OIDC subject Azure trusts; GitHub creates it on first use if it does not exist                                  |
 | `DESKTOP_LINUX_UPDATE_SIGNING_KEY` | Secret      | Linux    | Yes      | Ed25519 private key (PEM) whose public half is `LINUX_UPDATE_PUBLIC_KEY` in the app                                 |
-| `DESKTOP_RELEASE_MAC_ONLY`         | Variable    | All      | No       | `true` builds only macOS (see [fork distribution](fork-desktop-distribution.md)); unset or `false` builds all three |
 | `GITHUB_TOKEN`                     | Automatic   | All      | Yes      | Provided by Actions; the publish job holds `contents: write`, `attestations: write` and `id-token: write`           |
 
 The same tag publishes the CLI to npm as `superbot-cli` through
@@ -51,8 +66,7 @@ macOS stops at "Require macOS signing and notarization credentials", Windows at
 "Require Windows signing credentials", and Linux at "Sign Linux AppImage
 updates" after building. The publish job needs every selected platform to
 succeed, so a missing credential on any of them stops the whole release. There
-is no unsigned fallback. Setting `DESKTOP_RELEASE_MAC_ONLY` to `true` skips
-Windows and Linux, but macOS still needs its signing and notarization secrets.
+is no unsigned fallback.
 
 ### macOS
 
@@ -109,7 +123,7 @@ commit `v<version>` and push the tag.
 The workflow refuses tags that do not match the desktop version, have no
 matching changelog section, are not on `main`, or are not newer than the latest
 published release. It uploads everything to a draft first and publishes it as
-the latest release only once every platform's installer and update feed are in
+the latest release only once every selected platform's installer and update feed are in
 place. The release text is that changelog section followed by GitHub's list of
 merged pull requests; the app shows the same text as the update's release
 notes.
