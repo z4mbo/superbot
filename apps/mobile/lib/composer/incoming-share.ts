@@ -39,31 +39,17 @@ function supported() {
 export function releaseIncomingShareFiles(files: IncomingShare["files"]) {
   const container = iosShareContainer();
   if (!container) return;
-  // A file a newer share still needs stays; the extension reuses a file's name for its copy.
+  const cache = `${container.uri.replace(/\/?$/, "/")}Library/Caches/expo-sharing/`;
   const kept = new Set(pending?.files.map((file) => file.uri));
   for (const { uri } of files) {
-    if (kept.has(uri) || !uri.startsWith(container.uri)) continue;
+    if (kept.has(uri)) continue;
     try {
       const file = new File(uri);
+      if (!file.uri.startsWith(cache)) continue;
       if (file.exists) file.delete();
     } catch {
-      // Already gone; the next cold start sweeps anything left.
+      // The native extension removes stale files on subsequent shares.
     }
-  }
-}
-
-/** A cold start has no import in flight, so copies no new share names are leftovers. */
-function sweepIosShareContainer(keep: IncomingShare["files"]) {
-  const container = iosShareContainer();
-  if (!container) return;
-  const kept = new Set(keep.map((file) => new File(file.uri).name));
-  try {
-    // Hidden files belong to iOS: deleting the container's metadata makes it a new container.
-    for (const entry of container.list())
-      if (entry instanceof File && !entry.name.startsWith(".") && !kept.has(entry.name))
-        entry.delete();
-  } catch {
-    // Leftovers are retried on the next cold start.
   }
 }
 
@@ -106,10 +92,7 @@ export function cancelIncomingShare() {
 export function receiveIncomingShare(isShare: boolean, initial: boolean) {
   if (!supported()) return;
   if (!isShare) {
-    if (initial) {
-      cancelIncomingShare();
-      sweepIosShareContainer([]);
-    }
+    if (initial) cancelIncomingShare();
     return;
   }
   const payloads = getSharedPayloads();
@@ -137,7 +120,6 @@ export function receiveIncomingShare(isShare: boolean, initial: boolean) {
   const replaced = pending;
   publish(share.text || share.files.length ? share : null);
   if (replaced) releaseIncomingShareFiles(replaced.files);
-  if (initial) sweepIosShareContainer(share.files);
 }
 
 /** Claim synchronously: a second chat/effect cannot take the same share. */

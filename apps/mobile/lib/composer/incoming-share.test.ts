@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
   size: 3 as number | undefined,
   remove: vi.fn(),
   // The iOS app group container; null on Android and on iOS builds without the extension.
-  container: null as { uri: string; files: string[] } | null,
+  container: null as { uri: string } | null,
   // The app group app.config.ts names; absent from builds without the share extension.
   appGroup: "group.org.example.fork" as string | undefined,
 }));
@@ -62,10 +62,7 @@ vi.mock("expo-file-system", () => {
         const container = state.container;
         if (!container) return {};
         return {
-          "group.org.example.fork": {
-            uri: container.uri,
-            list: () => container.files.map((name) => new File(`${container.uri}${name}`)),
-          },
+          "group.org.example.fork": container,
         };
       },
     },
@@ -192,7 +189,7 @@ describe("incoming share", () => {
   });
 });
 
-const GROUP = "file:///group/";
+const GROUP = "file:///group/Library/Caches/expo-sharing/example-id/";
 function receiveIos(names: string[], initial = false) {
   state.payloads = names.map((name) => ({ value: `${GROUP}${name}`, shareType: "image" }));
   receiveIncomingShare(true, initial);
@@ -200,7 +197,7 @@ function receiveIos(names: string[], initial = false) {
 describe("incoming share on iOS", () => {
   beforeEach(() => {
     state.os = "ios";
-    state.container = { uri: GROUP, files: [] };
+    state.container = { uri: "file:///group/" };
   });
   it("ignores shares when the build has no app group", () => {
     state.appGroup = undefined;
@@ -246,24 +243,10 @@ describe("incoming share on iOS", () => {
     releaseIncomingShareFiles([{ uri: "file:///elsewhere/a.png", name: "a.png", mimeType: null }]);
     expect(state.remove).not.toHaveBeenCalled();
   });
-  it("sweeps leftovers on a cold start, keeping the share it opened with", () => {
-    state.container!.files = [
-      ".com.apple.mobile_container_manager.metadata.plist",
-      "old.png",
-      "new.png",
-    ];
-    receiveIos(["new.png"], true);
-    expect(state.remove.mock.calls).toEqual([[`${GROUP}old.png`]]);
-    state.remove.mockClear();
-    cancelIncomingShare();
-    state.remove.mockClear();
-    state.container!.files = ["old.png"];
-    receiveIncomingShare(false, true);
-    expect(state.remove.mock.calls).toEqual([[`${GROUP}old.png`]]);
-  });
-  it("does not sweep on a warm share, while another import may be reading", () => {
-    state.container!.files = ["in-flight.png"];
-    receiveIos(["new.png"]);
+  it("preserves other files in the configured app group", () => {
+    releaseIncomingShareFiles([
+      { uri: "file:///group/shared.json", name: "shared.json", mimeType: null },
+    ]);
     expect(state.remove).not.toHaveBeenCalled();
   });
 });

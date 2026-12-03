@@ -37,7 +37,7 @@ On a Mac with Xcode and the repository installed (`pnpm install`):
 
 ```sh
 cd apps/mobile
-export APPLE_TEAM_ID=<your 10-character team id>
+export APPLE_TEAM_ID="YOURTEAMID"
 # Optional, once registered: export SUPERBOT_APP_GROUP=group.com.z4mbo.superbot
 # Optional, once enabled:    export SUPERBOT_COMMUNICATION_NOTIFICATIONS=1
 pnpm exec expo prebuild --platform ios --clean
