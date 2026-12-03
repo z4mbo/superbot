@@ -174,6 +174,7 @@ export const checkInOfferTimingProperties = {
   unit: orBlank(undescribed(scheduleTimingSpecs.unit)),
   runAt: { type: ["string", "null"] },
   delayMinutes: orBlank(undescribed(scheduleTimingSpecs.delayMinutes)),
+  delaySeconds: blankScheduleTiming,
   startAt: { type: ["string", "null"] },
   timezone: { type: ["string", "null"] },
 };

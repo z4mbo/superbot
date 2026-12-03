@@ -190,6 +190,7 @@ describe("offer_check_in", () => {
         [
           "cron",
           "delayMinutes",
+          "delaySeconds",
           "every",
           "prompt",
           "runAt",
@@ -206,6 +207,7 @@ describe("offer_check_in", () => {
         "unit",
         "runAt",
         "delayMinutes",
+        "delaySeconds",
         "startAt",
         "timezone",
       ]) {
@@ -234,6 +236,7 @@ describe("offer_check_in", () => {
           every: "",
           unit: " ",
           delayMinutes: null,
+          delaySeconds: " ",
         }),
       ).toBeUndefined();
       expect(checkInTimingError({ cron: null, delayMinutes: 30 })).toBeUndefined();
