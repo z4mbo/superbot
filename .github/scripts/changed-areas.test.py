@@ -209,6 +209,8 @@ class ChangedAreasTests(unittest.TestCase):
     def test_marketing_screenshots_follow_the_packages_the_site_imports(self):
         cases = [
             ("packages/contracts/src/clients/client-build.ts", expect(*EVERY_BROWSER_AREA)),
+            ("packages/plugin-sdk/src/guide/build-app.prompt.ts", expect(*EVERY_BROWSER_AREA)),
+            ("packages/page-kit/src/runtime.tsx", expect(*EVERY_BROWSER_AREA)),
             ("packages/db/src/database/client.ts", expect(*PRODUCT)),
             ("apps/api/src/server.ts", expect(*PRODUCT)),
         ]
