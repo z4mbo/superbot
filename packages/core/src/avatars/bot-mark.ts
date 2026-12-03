@@ -11,6 +11,7 @@
  */
 
 import { BOT_COLOR_LIST } from "@rakazo/contracts";
+import type { LogoAvatarActivity } from "./logo-avatar-activity.js";
 import { bodyEyes, bodySilhouette, bodyTurn, turnStep } from "./bot-mark-bodies.js";
 import type { BotMarkBodyShape } from "./bot-mark-body-data.js";
 import { BOT_MARK_BODY_SPECS } from "./bot-mark-body-data.js";
@@ -542,6 +543,30 @@ export function botMarkStateFor(status: string | null | undefined): BotMarkState
     case "waking":
     case "starting":
       return "waking";
+    default:
+      return "idle";
+  }
+}
+
+/**
+ * The mark state that shows a live activity: reading, writing and using a computer are work, a
+ * bot waiting on someone is blocked, and a run that just completed is shown done (the mark plays
+ * that only when it happens on screen).
+ */
+export function botMarkStateForActivity(activity: LogoAvatarActivity, status?: string): BotMarkState {
+  if (activity === "idle" && status === "completed") return "done";
+  switch (activity) {
+    case "reading":
+    case "writing":
+    case "computer":
+    case "working":
+      return "working";
+    case "thinking":
+      return "thinking";
+    case "waiting":
+      return "blocked";
+    case "error":
+      return "error";
     default:
       return "idle";
   }

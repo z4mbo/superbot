@@ -1,10 +1,10 @@
 import type { BotAvatarSet } from "@rakazo/contracts";
 import type { BotMarkShape } from "@rakazo/core";
-import { botMarkShapeFor } from "@rakazo/core";
+import { botMarkLookFor, GROUP_AVATAR_MAX_MEMBERS, groupAvatarPlaces } from "@rakazo/core";
 import { memo } from "react";
 import type { AvatarCutoutHole } from "./avatar-cutout.js";
 import { avatarCutoutStyle } from "./avatar-cutout.js";
-import { BotAvatar, parseBotAvatar, usePickedBotLooks } from "./bot-avatar.js";
+import { BotAvatar, usePickedBotLooks } from "./bot-avatar.js";
 import { cn } from "./lib/utils.js";
 
 export interface GroupAvatarMember {
@@ -21,49 +21,18 @@ export interface GroupAvatarProps {
   className?: string;
 }
 
-/** A group shows its first four members, as the reference does. */
-const MAX_MEMBERS = 4;
-
-type Place = { x: number; y: number; size: number };
-
-function groupPlaces(count: number, frame: number): Place[] {
-  if (count <= 1) return [{ x: 0, y: 0, size: frame }];
-  if (count === 2) {
-    const size = (frame * 2) / 3;
-    return [
-      { x: 0, y: 0, size },
-      { x: frame - size, y: frame - size, size },
-    ];
-  }
-  const size = (frame * 5) / 9;
-  const far = frame - size;
-  return count === 3
-    ? [
-        { x: far / 2, y: 0, size },
-        { x: 0, y: far, size },
-        { x: far, y: far, size },
-      ]
-    : [
-        { x: 0, y: 0, size },
-        { x: far, y: 0, size },
-        { x: 0, y: far, size },
-        { x: far, y: far, size },
-      ];
-}
-
 /** The body a member's mark draws, so the gap around it follows its outline; none for a photo. */
 function memberShape(
   member: GroupAvatarMember,
   looks: ReturnType<typeof usePickedBotLooks>,
 ): BotMarkShape | null {
-  const parsed = parseBotAvatar(member.color);
-  if (parsed.isImage) return null;
   const identity = member.botId ?? member.name ?? "";
-  return botMarkShapeFor(
-    identity || parsed.color || "agent",
-    looks.get(identity)?.lookShape,
-    parsed.shapeIndex,
-  );
+  const look = botMarkLookFor({
+    color: member.color,
+    identity,
+    lookShape: looks.get(identity)?.lookShape,
+  });
+  return look.kind === "mark" ? look.shape : null;
 }
 
 export const GroupAvatar = memo(function GroupAvatar({
@@ -117,8 +86,8 @@ export const GroupAvatar = memo(function GroupAvatar({
   // The reference's layout: two members at two thirds of the box, corner to corner; three or four
   // at five ninths. Each member is cut where a later one overlaps it, so the surface shows
   // between them; nothing is shaded.
-  const shown = members.slice(0, MAX_MEMBERS);
-  const places = groupPlaces(shown.length, size);
+  const shown = members.slice(0, GROUP_AVATAR_MAX_MEMBERS);
+  const places = groupAvatarPlaces(shown.length, size);
   const gap = (2 * size) / 36;
   return (
     <div
