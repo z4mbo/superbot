@@ -1,15 +1,16 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { Bot, BotAvatarSet, ComputerMode, ThinkingLevel } from "@rakazo/contracts";
+import type { Bot, ComputerMode, ThinkingLevel } from "@rakazo/contracts";
 import {
   BOT_DESCRIPTION_MAX_LENGTH,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   BOT_LABEL_MAX_LENGTH,
   BOT_NAME_MAX_LENGTH,
-  resolveBotAvatarSet,
 } from "@rakazo/contracts";
+import type { BotPickedLook } from "@rakazo/core";
 import {
   botLookState,
+  botMarkLookFor,
   credentialForModel,
   DEFAULT_BOT_AVATAR_COLOR,
   MODEL_SEARCH_THRESHOLD,
@@ -84,7 +85,8 @@ export default function BotSettingsScreen() {
   const [instructions, setInstructions] = useState("");
   const [color, setColor] = useState<string>(DEFAULT_BOT_AVATAR_COLOR);
   const [computerMode, setComputerMode] = useState<ComputerMode>("team");
-  const [avatarSet, setAvatarSet] = useState<BotAvatarSet>("organic");
+  // The body and ink picked in this sheet, saved with the rest; null until one is picked.
+  const [lookPick, setLookPick] = useState<BotPickedLook | null>(null);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(focus === "model" || pickedModel !== undefined);
   const [modelKey, setModelKey] = useState("");
@@ -207,7 +209,7 @@ export default function BotSettingsScreen() {
         setDescription(next.description ?? "");
         setInstructions(next.instructions ?? "");
         setColor(next.color);
-        setAvatarSet(resolveBotAvatarSet(next.avatarSet));
+        setLookPick(null);
         setComputerMode(next.computerMode);
         setModelKey(
           next.modelProvider && next.modelId
@@ -420,7 +422,8 @@ export default function BotSettingsScreen() {
         instructions?: string;
         expectedInstructions?: string;
         color?: string;
-        avatarSet?: BotAvatarSet;
+        lookShape?: string;
+        lookColor?: string;
         modelProvider?: string | null;
         modelId?: string | null;
         thinkingLevel?: ThinkingLevel | null;
@@ -435,7 +438,10 @@ export default function BotSettingsScreen() {
         input.expectedInstructions = bot.instructions;
       }
       if (color !== bot.color) input.color = color;
-      if (avatarSet !== resolveBotAvatarSet(bot.avatarSet)) input.avatarSet = avatarSet;
+      if (lookPick) {
+        input.lookShape = lookPick.shape;
+        input.lookColor = lookPick.ink;
+      }
       const modelChanged =
         (selected?.provider ?? null) !== (bot.modelProvider ?? null) ||
         (selected?.modelId ?? null) !== (bot.modelId ?? null);
@@ -482,13 +488,25 @@ export default function BotSettingsScreen() {
     }
   }
 
+  const savedLook = bot
+    ? botMarkLookFor({
+        color: botLookState(color).photo ? botLookState(bot.color).color : color,
+        identity: bot.id,
+        lookShape: bot.lookShape,
+        lookColor: bot.lookColor,
+      })
+    : null;
+  const shownLook: BotPickedLook | null =
+    lookPick ??
+    (savedLook?.kind === "mark" ? { shape: savedLook.shape, ink: savedLook.ink } : null);
+
   const dirty =
     bot &&
     (description.trim() !== (bot.description ?? "") ||
       label !== (bot.label ?? "") ||
       instructions !== (bot.instructions ?? "") ||
       color !== bot.color ||
-      avatarSet !== resolveBotAvatarSet(bot.avatarSet) ||
+      lookPick !== null ||
       computerMode !== bot.computerMode ||
       autoSpeak !== bot.autoSpeak ||
       (selectedModel?.provider ?? null) !== (bot.modelProvider ?? null) ||
@@ -559,10 +577,11 @@ export default function BotSettingsScreen() {
             >
               <BotAvatar
                 color={color}
-                avatarSet={avatarSet}
                 identity={bot.id}
                 size={64}
                 status={bot.status}
+                lookShape={shownLook?.shape ?? bot.lookShape}
+                lookColor={shownLook?.ink ?? bot.lookColor}
               />
               <View
                 style={{
@@ -907,25 +926,14 @@ export default function BotSettingsScreen() {
                 </Text>
               </Pressable>
             ) : null}
-            <MenuPicker
-              label={t`Icon set`}
-              choices={[
-                { key: "organic", label: t`Original` },
-                { key: "rakazo", label: t`Superbot` },
-              ]}
-              value={avatarSet}
-              onChange={(next) => {
-                setAvatarSet(resolveBotAvatarSet(next));
-                setColor((current) => botLookState(current).color);
-              }}
-              plain
-            />
-            {bot ? (
+            {shownLook ? (
               <BotLookPicker
-                value={color}
-                identity={bot.id}
-                avatarSet={avatarSet}
-                onChange={(next) => setColor(next)}
+                look={shownLook}
+                onChange={(next) => {
+                  setLookPick(next);
+                  // A picked body replaces a photo, as Set avatar does on web.
+                  if (bot && botLookState(color).photo) setColor(botLookState(bot.color).color);
+                }}
               />
             ) : null}
           </ScrollView>

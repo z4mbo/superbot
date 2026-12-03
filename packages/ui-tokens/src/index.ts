@@ -321,6 +321,7 @@ export const fontWeight = { regular: "400", medium: "500", semibold: "600" } as 
 export const typeScale = {
   title: { fontSize: 22, lineHeight: 26, fontWeight: fontWeight.semibold },
   headline: { fontSize: 19, lineHeight: 23, fontWeight: fontWeight.semibold },
+  chatName: { fontSize: 14, lineHeight: 20, fontWeight: fontWeight.medium },
   cardTitle: { fontSize: 17, lineHeight: 22, fontWeight: fontWeight.medium },
   body: { fontSize: 17, lineHeight: 22 },
   secondary: { fontSize: 15, lineHeight: 19 },

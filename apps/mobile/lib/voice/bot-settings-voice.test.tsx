@@ -21,7 +21,6 @@ const mocks = vi.hoisted(() => ({
   autoSpeak: false,
   dailyCheckIns: undefined as boolean | undefined,
   fleetManagement: false,
-  avatarSet: undefined as "organic" | "rakazo" | undefined,
   focus: undefined as string | undefined,
   os: "ios",
   work: [] as unknown[],
@@ -93,7 +92,6 @@ vi.mock("../api/api", () => ({
         description: mocks.description,
         instructionHistory: mocks.history,
         color: BOT_COLORS[0],
-        avatarSet: mocks.avatarSet,
         autoSpeak: mocks.autoSpeak,
         computerMode: "team",
         dailyCheckIns: mocks.dailyCheckIns,
@@ -274,6 +272,20 @@ vi.mock("../native/native", () => ({
 }));
 vi.mock("../../components/bots/avatar-photo", () => ({ canPickAvatarPhoto: () => false }));
 vi.mock("../../components/bots/bot-avatar", () => ({ BotAvatar: () => null }));
+vi.mock("../../components/bots/bot-look-picker", () => ({
+  BotLookPicker: ({
+    look,
+    onChange,
+  }: {
+    look: { shape: string; ink: string };
+    onChange: (look: { shape: string; ink: string }) => void;
+  }) =>
+    createElement("button", {
+      type: "button",
+      "data-look-picker": `${look.shape} ${look.ink}`,
+      onClick: () => onChange({ shape: "heart", ink: "red" }),
+    }),
+}));
 vi.mock("../../components/native/native-action-button", () => ({
   NativeActionButton: ({
     label,
@@ -352,7 +364,6 @@ describe("bot settings device voice menu", () => {
     mocks.autoSpeak = false;
     mocks.dailyCheckIns = undefined;
     mocks.fleetManagement = false;
-    mocks.avatarSet = undefined;
     vi.clearAllMocks();
     mocks.loadBot.mockReset();
     vi.mocked(Notifications.getPresentedNotificationsAsync).mockResolvedValue([]);
@@ -619,33 +630,30 @@ describe("bot settings device voice menu", () => {
 
   it("opens avatar controls from the header and closes the sheet", async () => {
     await render();
-    expect(container.textContent).not.toContain("Shape");
+    const picker = () => container.querySelector("[data-look-picker]");
+    expect(picker()).toBeNull();
     await act(async () =>
       container.querySelector<HTMLButtonElement>('[aria-label="Edit avatar"]')!.click(),
     );
-    expect(container.textContent).toContain("Shape");
+    expect(picker()).not.toBeNull();
     await act(async () =>
       [...container.querySelectorAll("button")]
         .find((button) => button.textContent === "Done")!
         .click(),
     );
-    expect(container.textContent).not.toContain("Shape");
+    expect(picker()).toBeNull();
   });
 
-  it("keeps a legacy set until explicitly switched, saves the choice, and reloads it", async () => {
+  it("saves the picked body and ink as the bot's look, as web does", async () => {
     await render();
     await act(async () =>
       container.querySelector<HTMLButtonElement>('[aria-label="Edit avatar"]')!.click(),
     );
-    const setMenu = () => container.querySelector('[data-menu="Icon set"]')!;
-    const option = (label: string) =>
-      [...setMenu().querySelectorAll<HTMLButtonElement>("button")].find(
-        (button) => button.textContent === label,
-      )!;
-    expect(option("Original").dataset.state).toBe("on");
-    expect(mocks.rpc).not.toHaveBeenCalled();
-    await act(async () => option("Superbot").click());
-    mocks.rpc.mockResolvedValueOnce({ avatarSet: "rakazo" });
+    const picker = () => container.querySelector<HTMLButtonElement>("[data-look-picker]")!;
+    expect(container.querySelector('[data-menu="Icon set"]')).toBeNull();
+    await act(async () => picker().click());
+    expect(picker().dataset.lookPicker).toBe("heart red");
+    mocks.rpc.mockResolvedValueOnce({ lookShape: "heart", lookColor: "red" });
     await act(async () =>
       [...container.querySelectorAll<HTMLButtonElement>("button")]
         .find((button) => button.textContent === "Save")!
@@ -653,26 +661,8 @@ describe("bot settings device voice menu", () => {
     );
     expect(mocks.rpc).toHaveBeenCalledWith("bots/update", {
       botId: "bot-fixture",
-      avatarSet: "rakazo",
-    });
-    act(() => root.unmount());
-    root = createRoot(container);
-    mocks.avatarSet = "rakazo";
-    await render();
-    await act(async () =>
-      container.querySelector<HTMLButtonElement>('[aria-label="Edit avatar"]')!.click(),
-    );
-    expect(option("Superbot").dataset.state).toBe("on");
-    await act(async () => option("Original").click());
-    mocks.rpc.mockResolvedValueOnce({ avatarSet: "organic" });
-    await act(async () =>
-      [...container.querySelectorAll<HTMLButtonElement>("button")]
-        .find((button) => button.textContent === "Save")!
-        .click(),
-    );
-    expect(mocks.rpc).toHaveBeenLastCalledWith("bots/update", {
-      botId: "bot-fixture",
-      avatarSet: "organic",
+      lookShape: "heart",
+      lookColor: "red",
     });
   });
 

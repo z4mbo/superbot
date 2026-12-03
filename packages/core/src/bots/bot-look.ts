@@ -7,6 +7,8 @@ import {
   organicAvatarSampleIdentity,
 } from "../avatars/avatar-shape.js";
 import { DEFAULT_BOT_AVATAR_COLOR, resolvePersonaColorDef } from "../avatars/bot-avatar-colors.js";
+import type { BotMarkInk, BotMarkShape } from "../avatars/bot-mark.js";
+import { BOT_MARK_PICKER_INKS, botMarkShapeFor, botMarkShapeInk } from "../avatars/bot-mark.js";
 import { newClientId } from "../primitives/client-id.js";
 
 /** One preview identity per organic look, so a new bot can show a body before it has an id. */
@@ -31,6 +33,21 @@ export function newBotLook(): NewBotLook {
     id = `c${newClientId().replaceAll("-", "").slice(0, 24)}`;
   } while (organicAvatarFamily(id) === ORGANIC_AVATAR_HEART_FAMILY);
   return { id, color: pick(BOT_COLORS), identity: pick(ORGANIC_PREVIEW_IDENTITIES) };
+}
+
+/** A bot's look as a picker edits it: one body and one ink. */
+export type BotPickedLook = { shape: BotMarkShape; ink: BotMarkInk };
+
+/** The look after picking a body: a body with an ink of its own takes it. */
+export function withBotMarkShape(look: BotPickedLook, shape: BotMarkShape): BotPickedLook {
+  return { shape, ink: botMarkShapeInk(shape) ?? look.ink };
+}
+
+/** A new bot starts on one of the everyday bodies its reserved id picks, in any ink but black. */
+export function startingBotMarkLook(): { id: string; look: BotPickedLook } {
+  const { id } = newBotLook();
+  const ink = pick(BOT_MARK_PICKER_INKS.filter((candidate) => candidate !== "neutral"));
+  return { id, look: { shape: botMarkShapeFor(id), ink } };
 }
 
 /** The identity the creation preview draws for the account's avatar set. */

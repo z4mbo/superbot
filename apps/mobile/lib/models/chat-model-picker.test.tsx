@@ -194,7 +194,13 @@ vi.mock("../api/api", () => ({
     }
     if (procedure === "models/setDefault") return result;
     if (procedure === "bots/get")
-      return { id: "bot-fixture", name: "Fixture", title: "", computerMode: "team" };
+      return {
+        id: "bot-fixture",
+        name: "Fixture",
+        title: "",
+        color: "#2A92FE",
+        computerMode: "team",
+      };
     if (procedure === "me")
       return {
         userId: "user-fixture",
@@ -536,6 +542,7 @@ vi.mock("../../components/settings/settings-group", () => ({
 }));
 vi.mock("../../components/bots/avatar-photo", () => ({ canPickAvatarPhoto: () => false }));
 vi.mock("../../components/bots/bot-avatar", () => ({ BotAvatar: () => null }));
+vi.mock("../../components/bots/bot-look-picker", () => ({ BotLookPicker: () => null }));
 vi.mock("../../components/models/model-mark", () => ({ ModelMarkIcon: () => null }));
 vi.mock("../../components/computers/computer-mode-picker", () => ({
   ComputerModePicker: () => null,

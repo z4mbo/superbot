@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 
+import { isBotMarkShape } from "@rakazo/core";
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred } from "@rakazo/core/test-async";
+import type { BotInk } from "@rakazo/ui-tokens";
+import { botInks } from "@rakazo/ui-tokens";
 import { notifyManager } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";
@@ -136,10 +139,20 @@ it("creates once on a double tap, through the save's send, and holds the form me
     button("Create")!.click();
   });
   expect(createInboxBot).toHaveBeenCalledOnce();
-  const [{ input, send, spaceId }] = createInboxBot.mock.calls[0] as [
-    { input: { name: string }; send: SaveSend; spaceId?: string },
+  const [{ input, look, send, spaceId }] = createInboxBot.mock.calls[0] as [
+    {
+      input: { name: string; color: string; id?: string };
+      look: { lookShape: string; lookColor: BotInk };
+      send: SaveSend;
+      spaceId?: string;
+    },
   ];
   expect(input.name).toBe("Scout");
+  // The picked body and ink are the new bot's look, as web's New bot dialog saves them.
+  expect(isBotMarkShape(look.lookShape)).toBe(true);
+  expect(look.lookColor).not.toBe("neutral");
+  expect(input.color).toBe(botInks[look.lookColor]);
+  expect(input.id).toEqual(expect.any(String));
   expect(spaceId).toBe("space-work");
   expect(button("Creating…")?.disabled).toBe(true);
   expect(container.querySelector("input")!.disabled).toBe(true);

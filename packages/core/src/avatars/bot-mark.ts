@@ -27,6 +27,7 @@ import {
 import type { BotMarkMorph } from "./bot-mark-morph.js";
 import { pumpkinEyes, pumpkinShape } from "./bot-mark-pumpkin.js";
 import { REST_POSE, REST_ZOOM } from "./bot-mark-rest.js";
+import type { LogoAvatarActivity } from "./logo-avatar-activity.js";
 
 export type { BotMarkFace } from "./bot-mark-faces.js";
 export { BOT_MARK_FACES } from "./bot-mark-faces.js";
@@ -542,6 +543,33 @@ export function botMarkStateFor(status: string | null | undefined): BotMarkState
     case "waking":
     case "starting":
       return "waking";
+    default:
+      return "idle";
+  }
+}
+
+/**
+ * The mark state that shows a live activity: reading, writing and using a computer are work, a
+ * bot waiting on someone is blocked, and a run that just completed is shown done (the mark plays
+ * that only when it happens on screen).
+ */
+export function botMarkStateForActivity(
+  activity: LogoAvatarActivity,
+  status?: string,
+): BotMarkState {
+  if (activity === "idle" && status === "completed") return "done";
+  switch (activity) {
+    case "reading":
+    case "writing":
+    case "computer":
+    case "working":
+      return "working";
+    case "thinking":
+      return "thinking";
+    case "waiting":
+      return "blocked";
+    case "error":
+      return "error";
     default:
       return "idle";
   }

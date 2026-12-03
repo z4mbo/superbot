@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { native } from "../../lib/native/native";
 
-export const INBOX_ROW = { padding: 16, gap: 12, avatarSize: 62 };
+export const INBOX_ROW = { padding: 16, gap: 12, avatarSize: 36 };
 export const COMPACT_INBOX_ROW = { padding: 12, gap: 10 };
 // Drops the Android create menu below the header pill; the trigger's negative margin keeps the layout.
 export const CREATE_MENU_GAP = 6;
@@ -179,9 +179,10 @@ export function createInboxStyles() {
       flexShrink: 0,
       maxWidth: "100%",
       color: native.label,
-      ...typeScale.cardTitle,
+      ...typeScale.chatName,
       writingDirection: "auto",
     },
+    unreadName: { fontWeight: "600" },
     time: {
       color: native.tertiaryLabel,
       ...typeScale.caption,

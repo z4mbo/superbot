@@ -108,7 +108,11 @@ export function ConversationRow({
       <View style={styles.rowBody}>
         <View style={styles.rowTop}>
           <View style={styles.titleRow}>
-            <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail">
+            <Text
+              style={[styles.name, unread && styles.unreadName]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
               {title}
             </Text>
           </View>
@@ -238,7 +242,7 @@ export const PinnedTiles = memo(function PinnedTiles({
   const selectedId = useContext(SelectedChatContext);
   // Three tiles share the row, so a narrow pane shrinks the avatars instead of overlapping them.
   const [rowWidth, setRowWidth] = useState(0);
-  const avatarSize = rowWidth > 0 ? Math.min(84, Math.floor((rowWidth - 16) / 3 - 8)) : 84;
+  const avatarSize = rowWidth > 0 ? Math.min(60, Math.floor((rowWidth - 16) / 3 - 8)) : 60;
   return (
     <View
       style={styles.pinnedTiles}
@@ -279,6 +283,8 @@ export const PinnedTiles = memo(function PinnedTiles({
                 color={chat.bot.color || FALLBACK_COLOR}
                 avatarSet={chat.bot.avatarSet}
                 identity={chat.bot.id}
+                lookShape={chat.bot.lookShape}
+                lookColor={chat.bot.lookColor}
                 size={avatarSize}
                 status={chat.bot.status}
                 muted={chat.bot.notifyOnFinish === false}
@@ -383,6 +389,8 @@ export function ChatSwipe({
               color={target.chat.color || FALLBACK_COLOR}
               avatarSet={target.chat.avatarSet}
               identity={target.chat.id}
+              lookShape={target.chat.lookShape}
+              lookColor={target.chat.lookColor}
               size={32}
             />
           ) : (
@@ -421,6 +429,7 @@ export const BotRow = memo(function BotRow({
   onAction?: (action: InboxRowAction, bot: MobileBot | SpaceBot) => void;
 } & RowMenuProps) {
   const { t } = useLingui();
+  const avatarSize = useContext(CompactRowsContext) ? 28 : INBOX_ROW.avatarSize;
   const preview = previewSnippet(bot.preview, 40) || t`No messages yet`;
   const time = chatTime(bot, day, now, t`Woke`);
   const working = isRunWorking(bot.status);
@@ -459,7 +468,9 @@ export const BotRow = memo(function BotRow({
             color={bot.color || FALLBACK_COLOR}
             avatarSet={bot.avatarSet}
             identity={bot.id}
-            size={INBOX_ROW.avatarSize}
+            lookShape={bot.lookShape}
+            lookColor={bot.lookColor}
+            size={avatarSize}
             status={bot.status}
             muted={bot.notifyOnFinish === false}
             motion="lazy"
@@ -506,6 +517,7 @@ export const GroupRow = memo(function GroupRow({
   onAction?: (action: InboxRowAction, group: MobileGroup | SpaceGroup) => void;
 } & RowMenuProps) {
   const { t } = useLingui();
+  const avatarSize = useContext(CompactRowsContext) ? 28 : INBOX_ROW.avatarSize;
   const preview =
     previewSnippet(group.preview, 40) || group.members.map((member) => member.name).join(", ");
   const time = chatTime(group, day, now, t`Woke`);
@@ -527,7 +539,7 @@ export const GroupRow = memo(function GroupRow({
       onLongPress={onLongPress ? () => onLongPress(group) : onAction ? holdForMenu : undefined}
       actions={onAction ? inboxRowActionList(group) : undefined}
       onAction={runAction}
-      avatar={<GroupAvatar members={group.members} size={INBOX_ROW.avatarSize} />}
+      avatar={<GroupAvatar members={group.members} size={avatarSize} />}
     />
   );
   return onAction ? (

@@ -12,8 +12,8 @@ export function createThreadHeaderStyles() {
       gap: 8,
       maxWidth: 220,
       minHeight: HEADER_CONTROL_SIZE,
-      paddingStart: 14,
-      paddingEnd: 10,
+      paddingStart: 8,
+      paddingEnd: 14,
       borderRadius: 999,
     },
     titleCapsuleFill: {
@@ -22,7 +22,7 @@ export function createThreadHeaderStyles() {
     title: {
       // A long name gives way to the avatars beside it and ends in "…".
       flexShrink: 1,
-      ...typeScale.cardTitle,
+      ...typeScale.chatName,
       color: tokens.foreground,
     },
     headerActions: {

@@ -32,8 +32,26 @@ vi.mock("react-native", () => ({
     ),
 }));
 vi.mock("../../bots/bot-avatar", () => ({
-  BotAvatar: ({ color, size, muted }: { color: string; size: number; muted: boolean }) =>
-    createElement("i", { "data-color": color, "data-size": size, "data-muted": String(muted) }),
+  BotAvatar: ({
+    color,
+    size,
+    muted,
+    lookShape,
+    lookColor,
+  }: {
+    color: string;
+    size: number;
+    muted: boolean;
+    lookShape?: string;
+    lookColor?: string;
+  }) =>
+    createElement("i", {
+      "data-color": color,
+      "data-size": size,
+      "data-muted": String(muted),
+      "data-shape": lookShape,
+      "data-ink": lookColor,
+    }),
 }));
 vi.mock("../../../lib/native/native", () => ({
   useThemedStyles: <T,>(factory: () => T) => factory(),
@@ -94,6 +112,12 @@ it("draws the bot's avatar on the very first render when the inbox already loade
   expect(avatar()?.getAttribute("data-color")).toBe(helper.color);
   expect(avatar()?.getAttribute("data-size")).toBe(String(CHAT_TITLE_AVATAR_SIZE));
   expect(avatar()?.getAttribute("data-muted")).toBe("true");
+});
+
+it("uses the open chat's saved look before the inbox loads", () => {
+  render({ ...helper, lookShape: "pumpkin", lookColor: "orange" });
+  expect(avatar()?.dataset.shape).toBe("pumpkin");
+  expect(avatar()?.dataset.ink).toBe("orange");
 });
 
 it("holds the avatar's place at its final size until an unknown bot arrives", () => {

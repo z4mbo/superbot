@@ -3,8 +3,9 @@ import { BOT_COLOR_LIST, BOT_COLORS } from "@rakazo/contracts";
 import type { BotMarkState, LogoAvatarActivity } from "@rakazo/core";
 import {
   botMarkInkFor,
+  botMarkLookFor,
   botMarkShapeFor,
-  botMarkStateFor,
+  botMarkStateForActivity,
   DEFAULT_BOT_AVATAR_COLOR,
   isRunWorking,
   logoAvatarStatusActivity,
@@ -113,15 +114,13 @@ export const BotAvatar = memo(function BotAvatar({
   const shapeName = lookShape ?? picked?.lookShape;
   const inkName = lookColor ?? picked?.lookColor;
 
-  const parsed = useMemo(() => parseBotAvatar(color, identity), [color, identity]);
-  const effectiveId = identity || parsed.color || "agent";
-
-  const colorDef = useMemo(
-    () => resolvePersonaColorDef(effectiveId, parsed.color),
-    [effectiveId, parsed.color],
+  const look = useMemo(
+    () =>
+      botMarkLookFor({ color, identity, lookShape: shapeName, lookColor: inkName, status, state }),
+    [color, identity, shapeName, inkName, status, state],
   );
 
-  if (parsed.isImage && parsed.imageUrl) {
+  if (look.kind === "image") {
     return (
       <div
         className={cn("rakazo-bot-avatar relative shrink-0 select-none", className)}
@@ -129,7 +128,7 @@ export const BotAvatar = memo(function BotAvatar({
         style={{ width: size, height: size }}
       >
         <div className="rakazo-bot-avatar-picture relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border border-border bg-secondary">
-          <img src={parsed.imageUrl} alt="" className="h-full w-full object-cover" />
+          <img src={look.imageUrl} alt="" className="h-full w-full object-cover" />
         </div>
         {isWorking ? (
           <svg
@@ -158,14 +157,7 @@ export const BotAvatar = memo(function BotAvatar({
     );
   }
 
-  // Every drawn bot is one flat body with cut-out eyes, in the shape picked for it or the one its
-  // identity picks; notification portraits draw the same.
-  const shape = botMarkShapeFor(effectiveId, shapeName, parsed.shapeIndex);
-  // A sleeping or unreachable bot (computer asleep, offline) shows the gray sleeping look.
-  const statusState = botMarkStateFor(status);
-  const fixed =
-    state ?? (statusState === "asleep" || statusState === "waking" ? statusState : undefined);
-  const ink = fixed === "asleep" ? "gray" : botMarkInkFor(inkName, colorDef.hex, effectiveId);
+  const { identity: effectiveId, shape, ink, fixed } = look;
   if (fixed === "asleep") {
     return (
       <BotMarkSleep className={className}>
@@ -211,30 +203,6 @@ function LiveBotMark({
   return (
     <BotMark {...props} state={botMarkStateForActivity(activity, status)} activity={activity} />
   );
-}
-
-/**
- * The mark state that shows a live activity: reading, writing and using a computer are work, a
- * bot waiting on someone is blocked, and a run that just completed is shown done (the mark plays
- * that only when it happens on screen).
- */
-function botMarkStateForActivity(activity: LogoAvatarActivity, status?: string): BotMarkState {
-  if (activity === "idle" && status === "completed") return "done";
-  switch (activity) {
-    case "reading":
-    case "writing":
-    case "computer":
-    case "working":
-      return "working";
-    case "thinking":
-      return "thinking";
-    case "waiting":
-      return "blocked";
-    case "error":
-      return "error";
-    default:
-      return "idle";
-  }
 }
 
 export function BotShapePreview({

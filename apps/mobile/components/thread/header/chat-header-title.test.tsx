@@ -42,12 +42,12 @@ vi.mock("../../native/glass-surface", () => ({
   GlassSurface: ({ children }: { children?: ReactNode }) => createElement("div", null, children),
 }));
 vi.mock("./chat-title-avatar", () => ({
-  CHAT_TITLE_AVATAR_SIZE: 28,
+  CHAT_TITLE_AVATAR_SIZE: 24,
   ChatTitleAvatar: ({ bot, status }: { bot?: { color: string }; status?: string }) =>
     createElement("i", { "data-color": bot?.color ?? "slot", "data-status": status }),
 }));
-vi.mock("./group-seats", () => ({
-  GroupSeats: ({ members, size }: { members: { botId: string }[]; size: number }) =>
+vi.mock("../../bots/group-avatar", () => ({
+  GroupAvatar: ({ members, size }: { members: { botId: string }[]; size: number }) =>
     createElement("s", {
       "data-members": members.map((member) => member.botId).join(","),
       "data-size": size,
@@ -211,7 +211,7 @@ it("seats a group's members from the inbox on the first frame, then from the ope
   );
   render({ groupId: "group-1", name: "Team" });
   expect(seats()?.getAttribute("data-members")).toBe("b2,b1");
-  expect(seats()?.getAttribute("data-size")).toBe("28");
+  expect(seats()?.getAttribute("data-size")).toBe("24");
   // Seats sit before the name, in place of a one-to-one chat's avatar.
   expect(seats()?.nextElementSibling).toBe(name());
   let clear = () => {};
