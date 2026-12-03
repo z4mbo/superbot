@@ -1,28 +1,23 @@
 import { useLingui } from "@lingui/react/macro";
-import type { BotMarkInk, BotMarkShape } from "@rakazo/core";
+import type { BotMarkInk, BotMarkShape, BotPickedLook } from "@rakazo/core";
 import {
   BOT_MARK_PICKER_INKS,
   BOT_MARK_PICKER_SHAPES,
   BOT_MARK_VIEWBOX,
   botMarkRestDrawing,
   botMarkShapeInk,
+  withBotMarkShape,
 } from "@rakazo/core";
 import { cn } from "@rakazo/ui-web";
 import { useId } from "react";
 
-/** A bot's look as the picker edits it: one body and one ink. */
-export type BotPickedLook = { shape: BotMarkShape; ink: BotMarkInk };
+export type { BotPickedLook };
 
 const ROW = 5;
 /** The mark inside a 48px shape cell. */
 const CELL_MARK = 36;
 /** The selection ring sits this far outside the body, 1px thick. */
 const RING_GAP = 3;
-
-/** The look after picking a body: a body with an ink of its own takes it. */
-export function withShape(look: BotPickedLook, shape: BotMarkShape): BotPickedLook {
-  return { shape, ink: botMarkShapeInk(shape) ?? look.ink };
-}
 
 /** The shapes to show: the picker's own, plus the current body when it is not one of them. */
 function shownShapes(current: BotMarkShape): readonly BotMarkShape[] {
@@ -65,7 +60,7 @@ export function BotLookPicker({
                 ink={botMarkShapeInk(shape) ?? look.ink}
                 selected={shape === look.shape}
                 disabled={disabled}
-                onPick={() => onChange(withShape(look, shape))}
+                onPick={() => onChange(withBotMarkShape(look, shape))}
               />
             ))}
           </div>

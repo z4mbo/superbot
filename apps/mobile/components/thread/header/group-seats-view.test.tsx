@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { botMarkLookFor, botMarkRestPath } from "@rakazo/core";
+import { botInks } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import type { Root } from "react-dom/client";
@@ -47,6 +49,9 @@ vi.mock("../../../lib/native/native", () => ({
   useResolvedAppearance: () => "light",
   useMobileTokens: () => ({ background: "#FFFFFF", foreground: "#141414" }),
 }));
+
+const looks = vi.hoisted(() => new Map<string, { lookShape?: string; lookColor?: string }>());
+vi.mock("../../../lib/bots/bot-look", () => ({ useBotLooks: () => looks }));
 
 const member = (index: number) => ({
   botId: `bot-${index}`,
@@ -128,21 +133,22 @@ describe("GroupSeats", () => {
     expect(seats[0]!.querySelector("svg-path")!.getAttribute("data-stroke")).toBe("tertiary");
   });
 
-  it("gives a drawn face the same eye ink as the bot's own avatar", () => {
-    act(() =>
-      root.render(
-        <GroupSeats
-          members={[
-            { botId: "bot-a", name: "A", color: "#3EC5A8" },
-            { botId: "bot-b", name: "B", color: "#F5A03C" },
-          ]}
-        />,
-      ),
-    );
-    const eyes = Array.from(container.querySelectorAll("svg-g[data-fill]"), (group) =>
-      group.getAttribute("data-fill"),
-    );
-    // Both bodies are pale, so their eyes stay dark on a light page, as on the bot's own avatar.
-    expect(eyes).toEqual(["#141414", "#141414"]);
+  it("draws each face as the member's resting mark in its ink, as their own avatar does", () => {
+    const members = [
+      { botId: "bot-a", name: "A", color: "#3EC5A8" },
+      { botId: "bot-b", name: "B", color: "#F5A03C" },
+    ];
+    looks.set("bot-b", { lookShape: "heart", lookColor: "red" });
+    act(() => root.render(<GroupSeats members={members} />));
+    looks.clear();
+    const faces = Array.from(container.querySelectorAll('svg-path[data-fillrule="evenodd"]'));
+    const first = botMarkLookFor({ color: "#3EC5A8", identity: "bot-a" });
+    if (first.kind !== "mark") throw new Error("expected a mark");
+    expect(
+      faces.map((face) => [face.getAttribute("data-d"), face.getAttribute("data-fill")]),
+    ).toEqual([
+      [botMarkRestPath(first.shape), botInks[first.ink]],
+      [botMarkRestPath("heart"), botInks.red],
+    ]);
   });
 });

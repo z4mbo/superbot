@@ -57,7 +57,9 @@ export function botMarkLookFor({
   const fixed =
     state ?? (statusState === "asleep" || statusState === "waking" ? statusState : undefined);
   const ink =
-    fixed === "asleep" ? "gray" : botMarkInkFor(lookColor, resolvePersonaColorDef(who, hex).hex, who);
+    fixed === "asleep"
+      ? "gray"
+      : botMarkInkFor(lookColor, resolvePersonaColorDef(who, hex).hex, who);
   return { kind: "mark", identity: who, shape, ink, fixed };
 }
 

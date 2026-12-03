@@ -1,3 +1,4 @@
+import { useNow } from "@rakazo/chat-ui/hooks";
 import type {
   BotMarkDrawing,
   BotMarkFrame,
@@ -13,7 +14,6 @@ import {
   botMarkRestsAfter,
   botMarkZoom,
 } from "@rakazo/core/bot-mark-animation";
-import { useNow } from "@rakazo/chat-ui/hooks";
 import { useCallback, useMemo, useReducer, useRef } from "react";
 
 /** How long a new state blends in from the frame before it, as on web. */
@@ -40,8 +40,9 @@ type Life = {
 function moving(life: Life, now: number): boolean {
   const rests = botMarkRestsAfter(life.state, life.entered);
   if (rests === null) return true;
-  if (now - life.since < Math.max(rests * 1000, BLEND_MS)) return true;
-  return life.pokes.some((poke) => now - poke.at < POKE_MS) || life.previous !== null;
+  if (now - life.since < rests * 1000) return true;
+  if (life.previous && now - life.since < BLEND_MS) return true;
+  return life.pokes.some((poke) => now - poke.at < POKE_MS);
 }
 
 /**
@@ -101,7 +102,11 @@ export function useBotMarkDrawing({
     current.previous = null;
     current.pokes = [];
     current.frame = still.frame;
-    return { drawing: still.drawing, zoom: botMarkZoom(still.frame, size), poke: animate ? poke : undefined };
+    return {
+      drawing: still.drawing,
+      zoom: botMarkZoom(still.frame, size),
+      poke: animate ? poke : undefined,
+    };
   }
   const at = Math.max(now, Date.now());
   current.pokes = current.pokes.filter((item) => at - item.at < POKE_MS);

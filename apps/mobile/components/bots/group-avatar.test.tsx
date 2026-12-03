@@ -48,9 +48,14 @@ describe("mobile group avatar", () => {
     render([member(0)]);
     expect(container.querySelector('[data-member="bot-0"]')).not.toBeNull();
   });
-  it("represents larger rosters with actual members and an overflow count", () => {
+  it("shows the first four members of a larger roster, as web does, with no overflow count", () => {
     render(Array.from({ length: 6 }, (_, index) => member(index)));
-    expect(container.querySelectorAll("[data-member]")).toHaveLength(2);
-    expect(container.textContent).toContain("+4");
+    expect(
+      Array.from(
+        container.querySelectorAll<HTMLElement>("[data-member]"),
+        (node) => node.dataset.member,
+      ),
+    ).toEqual(["bot-0", "bot-1", "bot-2", "bot-3"]);
+    expect(container.textContent).not.toContain("+");
   });
 });

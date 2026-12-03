@@ -20,7 +20,7 @@ import { useAvatarOnScreen } from "../../lib/bots/avatar-life";
 import { useMobileTokens } from "../../lib/native/native";
 import { BotAvatar } from "./bot-avatar";
 
-/** A working bot; `composing` while it writes reply text (the mark turns into dots). */
+/** A working bot; `composing` while it writes reply text. */
 export type ActivityMarkBot = {
   id: string;
   color: string;
@@ -48,8 +48,8 @@ const CROSSFADE = { entering: FadeIn.duration(SWAP_MS), exiting: FadeOut.duratio
 const DOTS_RUN_MS = 24 * 60 * 60 * 1000;
 
 /**
- * The bot at the end of a chat while it works: its avatar moves (or turns into the
- * typing dots while it writes) and plays a little reaction when tapped. It grows in once
+ * The bot at the end of a chat while it works: its mark plays what it is doing
+ * and plays a little reaction when tapped. It grows in once
  * the chat is scrolled to the newest message. `label` says what it is doing beside it.
  */
 export function ActivityMark({
@@ -127,7 +127,7 @@ export function ActivityMark({
   );
 }
 
-/** A photo can't move or turn into the typing dots, so plain typing dots stand in for it. */
+/** A photo cannot move, so plain typing dots stand in for it. */
 function PhotoDots({ typing, paused }: { typing: boolean; paused: boolean }) {
   const tokens = useMobileTokens();
   const reducedMotion = useReducedMotion();

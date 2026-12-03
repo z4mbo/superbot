@@ -41,7 +41,10 @@ export type MobileBot = Pick<
   | "meetingsEnabled"
 > &
   Partial<
-    Pick<Bot, "parentBotId" | "spaceId" | "instructions" | "snoozedUntil" | "lookShape" | "lookColor">
+    Pick<
+      Bot,
+      "parentBotId" | "spaceId" | "instructions" | "snoozedUntil" | "lookShape" | "lookColor"
+    >
   >;
 export type MobileBotSection = BotSection;
 export type MobileMe = Pick<

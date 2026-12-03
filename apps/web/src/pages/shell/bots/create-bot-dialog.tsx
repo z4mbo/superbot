@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { BOT_NAME_MAX_LENGTH } from "@rakazo/contracts";
-import { BOT_MARK_PICKER_INKS, botMarkShapeFor, newBotLook } from "@rakazo/core";
+import { startingBotMarkLook } from "@rakazo/core";
 import { botInks } from "@rakazo/ui-tokens";
 import {
   BotAvatar,
@@ -18,7 +18,6 @@ import { useRef, useState } from "react";
 import { useSave } from "../../../lib/query/query";
 import type { RpcClient } from "../../../lib/query/rpc";
 import { errorText } from "../../../lib/query/user-error";
-import type { BotPickedLook } from "./bot-look-picker";
 import { BotLookPicker } from "./bot-look-picker";
 
 export interface CreateBotDialogInput {
@@ -32,14 +31,6 @@ export interface CreateBotDialogInput {
   lookColor: string;
 }
 
-/** A new bot starts on one of the everyday bodies, in any ink but black. */
-function startingLook(): { id: string; look: BotPickedLook } {
-  const { id } = newBotLook();
-  const inks = BOT_MARK_PICKER_INKS.filter((ink) => ink !== "neutral");
-  const ink = inks[Math.floor(Math.random() * inks.length)] ?? "blue";
-  return { id, look: { shape: botMarkShapeFor(id), ink } };
-}
-
 /** Mounted only while open; the parent unmounts it from `onCancel` or after `onCreate`. */
 export function CreateBotDialog({
   onCancel,
@@ -51,7 +42,7 @@ export function CreateBotDialog({
   const { t } = useLingui();
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
-  const [{ id, look: initial }] = useState(startingLook);
+  const [{ id, look: initial }] = useState(startingBotMarkLook);
   const [look, setLook] = useState(initial);
   // Creating the bot closes this dialog, so a success keeps it held.
   const save = useSave({ save: onCreate, closesScreen: true });

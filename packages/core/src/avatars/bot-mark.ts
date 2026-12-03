@@ -11,7 +11,6 @@
  */
 
 import { BOT_COLOR_LIST } from "@rakazo/contracts";
-import type { LogoAvatarActivity } from "./logo-avatar-activity.js";
 import { bodyEyes, bodySilhouette, bodyTurn, turnStep } from "./bot-mark-bodies.js";
 import type { BotMarkBodyShape } from "./bot-mark-body-data.js";
 import { BOT_MARK_BODY_SPECS } from "./bot-mark-body-data.js";
@@ -28,6 +27,7 @@ import {
 import type { BotMarkMorph } from "./bot-mark-morph.js";
 import { pumpkinEyes, pumpkinShape } from "./bot-mark-pumpkin.js";
 import { REST_POSE, REST_ZOOM } from "./bot-mark-rest.js";
+import type { LogoAvatarActivity } from "./logo-avatar-activity.js";
 
 export type { BotMarkFace } from "./bot-mark-faces.js";
 export { BOT_MARK_FACES } from "./bot-mark-faces.js";
@@ -553,7 +553,10 @@ export function botMarkStateFor(status: string | null | undefined): BotMarkState
  * bot waiting on someone is blocked, and a run that just completed is shown done (the mark plays
  * that only when it happens on screen).
  */
-export function botMarkStateForActivity(activity: LogoAvatarActivity, status?: string): BotMarkState {
+export function botMarkStateForActivity(
+  activity: LogoAvatarActivity,
+  status?: string,
+): BotMarkState {
   if (activity === "idle" && status === "completed") return "done";
   switch (activity) {
     case "reading":
