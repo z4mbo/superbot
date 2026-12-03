@@ -1,4 +1,4 @@
-import { applicationId } from "expo-application";
+import Constants from "expo-constants";
 import type { Directory } from "expo-file-system";
 import { File, Paths } from "expo-file-system";
 import type { SharePayload } from "expo-sharing";
@@ -19,11 +19,12 @@ let pending: IncomingShare | null = null;
 let expiry: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
-/** Only iOS builds that include the share extension have its container. */
+/** Only iOS builds that include the share extension have its app group (app.config.ts). */
 function iosShareContainer(): Directory | null {
-  if (Platform.OS !== "ios" || !applicationId) return null;
+  const appGroup: unknown = Constants.expoConfig?.extra?.appGroup;
+  if (Platform.OS !== "ios" || typeof appGroup !== "string" || !appGroup) return null;
   try {
-    return Paths.appleSharedContainers[`group.${applicationId}`] ?? null;
+    return Paths.appleSharedContainers[appGroup] ?? null;
   } catch {
     return null;
   }
@@ -38,31 +39,17 @@ function supported() {
 export function releaseIncomingShareFiles(files: IncomingShare["files"]) {
   const container = iosShareContainer();
   if (!container) return;
-  // A file a newer share still needs stays; the extension reuses a file's name for its copy.
+  const cache = `${container.uri.replace(/\/?$/, "/")}Library/Caches/expo-sharing/`;
   const kept = new Set(pending?.files.map((file) => file.uri));
   for (const { uri } of files) {
-    if (kept.has(uri) || !uri.startsWith(container.uri)) continue;
+    if (kept.has(uri)) continue;
     try {
       const file = new File(uri);
+      if (!file.uri.startsWith(cache)) continue;
       if (file.exists) file.delete();
     } catch {
-      // Already gone; the next cold start sweeps anything left.
+      // The native extension removes stale files on subsequent shares.
     }
-  }
-}
-
-/** A cold start has no import in flight, so copies no new share names are leftovers. */
-function sweepIosShareContainer(keep: IncomingShare["files"]) {
-  const container = iosShareContainer();
-  if (!container) return;
-  const kept = new Set(keep.map((file) => new File(file.uri).name));
-  try {
-    // Hidden files belong to iOS: deleting the container's metadata makes it a new container.
-    for (const entry of container.list())
-      if (entry instanceof File && !entry.name.startsWith(".") && !kept.has(entry.name))
-        entry.delete();
-  } catch {
-    // Leftovers are retried on the next cold start.
   }
 }
 
@@ -105,10 +92,7 @@ export function cancelIncomingShare() {
 export function receiveIncomingShare(isShare: boolean, initial: boolean) {
   if (!supported()) return;
   if (!isShare) {
-    if (initial) {
-      cancelIncomingShare();
-      sweepIosShareContainer([]);
-    }
+    if (initial) cancelIncomingShare();
     return;
   }
   const payloads = getSharedPayloads();
@@ -136,7 +120,6 @@ export function receiveIncomingShare(isShare: boolean, initial: boolean) {
   const replaced = pending;
   publish(share.text || share.files.length ? share : null);
   if (replaced) releaseIncomingShareFiles(replaced.files);
-  if (initial) sweepIosShareContainer(share.files);
 }
 
 /** Claim synchronously: a second chat/effect cannot take the same share. */

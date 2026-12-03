@@ -28,16 +28,13 @@ export function configureTestFlight(dir, env) {
   const owner = required(env, "EXPO_OWNER");
   const slug = required(env, "EXPO_SLUG");
   const projectId = required(env, "EXPO_PROJECT_ID", uuid);
-  const bundle = required(env, "IOS_BUNDLE_ID", /^[a-z\d-]+(?:\.[a-z\d-]+)+$/i);
+  const bundle = expo.ios.bundleIdentifier;
   const team = required(env, "APPLE_TEAM_ID", /^[A-Z0-9]{10}$/);
-  const originalBundle = expo.ios.bundleIdentifier;
   if (
     owner.toLowerCase() === expo.owner.toLowerCase() ||
-    projectId.toLowerCase() === expo.extra.eas.projectId.toLowerCase() ||
-    bundle.toLowerCase() === originalBundle.toLowerCase() ||
-    bundle.toLowerCase().startsWith(`${originalBundle.toLowerCase()}.`)
+    projectId.toLowerCase() === expo.extra.eas.projectId.toLowerCase()
   ) {
-    throw new Error("Use the fork's own Expo owner, project and Apple bundle identifier.");
+    throw new Error("Use the fork's own Expo owner and project.");
   }
   const origin = required(env, "EXPO_PUBLIC_API_URL");
   const url = URL.parse(origin);
@@ -57,28 +54,20 @@ export function configureTestFlight(dir, env) {
   expo.slug = slug;
   expo.extra.eas.projectId = projectId;
   expo.updates.url = `https://u.expo.dev/${projectId}`;
-  expo.ios.bundleIdentifier = bundle;
   expo.ios.appleTeamId = team;
-  const sharing = expo.plugins.find(
-    (plugin) => Array.isArray(plugin) && plugin[0] === "expo-sharing",
-  );
-  const group = `group.${bundle}`;
-  sharing[1].ios.appGroupId = group;
-  for (const extension of expo.extra.eas.build.experimental.ios.appExtensions) {
-    if (!extension.bundleIdentifier.startsWith(`${originalBundle}.`)) {
-      throw new Error("An iOS extension does not belong to the application bundle.");
-    }
-    extension.bundleIdentifier = bundle + extension.bundleIdentifier.slice(originalBundle.length);
-    if (extension.targetName === "expo-sharing-extension") {
-      extension.entitlements["com.apple.security.application-groups"] = [group];
-    }
-  }
+  const group = env.SUPERBOT_APP_GROUP?.trim();
   eas.build.testflight = {
     extends: "production",
     distribution: "store",
     ios: { credentialsSource: "remote", simulator: false, withoutCredentials: false },
     channel: "testflight",
-    env: { EXPO_PUBLIC_API_URL: url.origin },
+    env: {
+      EXPO_PUBLIC_API_URL: url.origin,
+      ...(group ? { SUPERBOT_APP_GROUP: group } : {}),
+      ...(env.SUPERBOT_COMMUNICATION_NOTIFICATIONS === "1"
+        ? { SUPERBOT_COMMUNICATION_NOTIFICATIONS: "1" }
+        : {}),
+    },
   };
   writeJson(appPath, app);
   writeJson(easPath, eas);

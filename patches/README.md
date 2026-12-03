@@ -19,6 +19,14 @@ its connection.
 
 Introduced in #2703.
 
+## `expo-sharing@58.0.23.patch`
+
+iOS clears the native payload when the app claims a share. The pinned release also
+deletes every staged attachment at that point, before the composer can read it.
+The patch clears the payload metadata and leaves file removal to the composer and
+the extension’s existing stale-file cleanup. Remove it when upstream supports
+claiming payloads while retaining their files through import and retry.
+
 ## `expo-speech@58.0.4.patch`
 
 Mobile speech: `Speech.speak` started the native call and dropped its promise,

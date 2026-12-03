@@ -1,0 +1,9 @@
+diff --git a/ios/SharingModule.swift b/ios/SharingModule.swift
+--- a/ios/SharingModule.swift
++++ b/ios/SharingModule.swift
+@@ -92,5 +92,4 @@ public final class SharingModule: Module {
+     Function("clearSharedPayloads") {
+       try UserDefaults(suiteName: appGroupId)?.removeObject(forKey: SHARE_INTO_DEFAULTS_KEY)
+-      try ShareIntoFileStore(appGroupId: appGroupId)?.removeAll()
+     }
+   }

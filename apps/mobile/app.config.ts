@@ -43,6 +43,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     };
   }
 
+  result = withAppleCapabilities(result);
+  const appleTeamId = process.env.APPLE_TEAM_ID?.trim();
+  if (appleTeamId) result = { ...result, ios: { ...result.ios, appleTeamId } };
+
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
   if (googleServicesFile) {
     result = { ...result, android: { ...result.android, googleServicesFile } };
@@ -74,6 +78,84 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   }
   return result;
 };
+
+const COMMUNICATION = "com.apple.developer.usernotifications.communication";
+
+type AppExtension = {
+  targetName: string;
+  bundleIdentifier: string;
+  entitlements?: Record<string, unknown>;
+};
+
+/**
+ * Adds the iOS capabilities that need a registration in the Apple developer account first, each
+ * only when its variable asks for it: `SUPERBOT_APP_GROUP` (an app group id) turns on the share
+ * extension, which hands shared items over through that group, and
+ * `SUPERBOT_COMMUNICATION_NOTIFICATIONS=1` adds the notification service extension that shows
+ * the bot as the sender. Without them the app builds and signs with any team.
+ */
+function withAppleCapabilities(config: ExpoConfig): ExpoConfig {
+  const appGroup = process.env.SUPERBOT_APP_GROUP?.trim() || null;
+  const communication = process.env.SUPERBOT_COMMUNICATION_NOTIFICATIONS === "1";
+  if (!appGroup && !communication) return config;
+
+  const bundleIdentifier = config.ios?.bundleIdentifier;
+  if (!bundleIdentifier) throw new Error("ios.bundleIdentifier must be set to add extensions.");
+
+  let plugins = config.plugins ?? [];
+  const extensions: AppExtension[] = [];
+  const entitlements = { ...config.ios?.entitlements };
+  if (appGroup) {
+    const index = plugins.findIndex(
+      (plugin) => Array.isArray(plugin) && plugin[0] === "expo-sharing",
+    );
+    if (index < 0) throw new Error("expo-sharing must be listed to add the share extension.");
+    const [, props] = plugins[index] as [string, { ios?: Record<string, unknown> }];
+    // List the fix-up plugin first: mods run in reverse order (see with-share-extension.js).
+    plugins = [
+      ...plugins.slice(0, index),
+      "./plugins/with-share-extension",
+      ["expo-sharing", { ...props, ios: { ...props.ios, enabled: true, appGroupId: appGroup } }],
+      ...plugins.slice(index + 1),
+    ];
+    extensions.push({
+      targetName: "expo-sharing-extension",
+      bundleIdentifier: `${bundleIdentifier}.expo-sharing-extension`,
+      entitlements: { "com.apple.security.application-groups": [appGroup] },
+    });
+  }
+  if (communication) {
+    plugins = [...plugins, "./plugins/with-agent-notifications"];
+    entitlements[COMMUNICATION] = true;
+    extensions.push({
+      targetName: "AgentNotifications",
+      bundleIdentifier: `${bundleIdentifier}.notifications`,
+      entitlements: { [COMMUNICATION]: true },
+    });
+  }
+
+  const extra = config.extra ?? {};
+  const ios = extra.eas?.build?.experimental?.ios ?? {};
+  return {
+    ...config,
+    plugins,
+    ios: { ...config.ios, entitlements },
+    extra: {
+      ...extra,
+      ...(appGroup ? { appGroup } : {}),
+      eas: {
+        ...extra.eas,
+        build: {
+          ...extra.eas?.build,
+          experimental: {
+            ...extra.eas?.build?.experimental,
+            ios: { ...ios, appExtensions: [...(ios.appExtensions ?? []), ...extensions] },
+          },
+        },
+      },
+    },
+  };
+}
 
 /** The default server's host when native passkeys can use it: HTTPS and a domain name. */
 function passkeyRpId(apiUrl: string | undefined): string | null {

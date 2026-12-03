@@ -7,10 +7,10 @@ const TARGET = "AgentNotifications";
 const SOURCE = path.join(__dirname, "..", "native", "notifications", "NotificationService.swift");
 const ENTITLEMENT = "com.apple.developer.usernotifications.communication";
 
-const INFO_PLIST = `<?xml version="1.0" encoding="UTF-8"?>
+const infoPlist = (name) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleDisplayName</key><string>Rakazo</string>
+<key>CFBundleDisplayName</key><string>${escapeXml(name)}</string>
 <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
 <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
@@ -22,6 +22,10 @@ const INFO_PLIST = `<?xml version="1.0" encoding="UTF-8"?>
 <key>NSExtensionPrincipalClass</key><string>$(PRODUCT_MODULE_NAME).NotificationService</string>
 </dict></dict></plist>
 `;
+
+function escapeXml(text) {
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
 
 const ENTITLEMENTS = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -36,7 +40,7 @@ function addNotificationExtension(project, root, config) {
   const directory = path.join(root, TARGET);
   fs.mkdirSync(directory, { recursive: true });
   fs.copyFileSync(SOURCE, path.join(directory, "NotificationService.swift"));
-  fs.writeFileSync(path.join(directory, "Info.plist"), INFO_PLIST);
+  fs.writeFileSync(path.join(directory, "Info.plist"), infoPlist(config.name ?? ""));
   fs.writeFileSync(path.join(directory, `${TARGET}.entitlements`), ENTITLEMENTS);
 
   // Quoted when the target was just added, bare when read back from an existing project.

@@ -1,4 +1,4 @@
-appId: com.rakazo.app
+appId: com.z4mbo.superbot
 name: Request cards
 ---
 - runFlow:

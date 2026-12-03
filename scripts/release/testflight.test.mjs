@@ -10,7 +10,6 @@ const env = {
   EXPO_SLUG: "example-app",
   EXPO_PROJECT_ID: "00000000-0000-4000-8000-000000000001",
   EXPO_TOKEN: "example-token",
-  IOS_BUNDLE_ID: "org.example.fork",
   APPLE_TEAM_ID: "EXAMPLETE1",
   EXPO_PUBLIC_API_URL: "https://api.example.org:8443",
   ASC_APP_ID: "123",
@@ -35,10 +34,10 @@ const build = {
   distribution: "STORE",
   buildProfile: "testflight",
   app: { id: env.EXPO_PROJECT_ID },
-  appIdentifier: env.IOS_BUNDLE_ID,
+  appIdentifier: "com.z4mbo.superbot",
 };
 const apple = async () => ({
-  data: { id: env.ASC_APP_ID, attributes: { bundleId: env.IOS_BUNDLE_ID } },
+  data: { id: env.ASC_APP_ID, attributes: { bundleId: "com.z4mbo.superbot" } },
 });
 
 test("a manual main-only workflow invokes only iOS delivery with isolated release secrets", () => {
@@ -81,32 +80,29 @@ test("all targets, the share group and the update service follow the fork; Andro
   assert.equal(expo.slug, env.EXPO_SLUG);
   assert.equal(expo.extra.eas.projectId, env.EXPO_PROJECT_ID);
   assert.equal(expo.updates.url, `https://u.expo.dev/${env.EXPO_PROJECT_ID}`);
-  assert.equal(expo.ios.bundleIdentifier, env.IOS_BUNDLE_ID);
+  assert.equal(expo.ios.bundleIdentifier, "com.z4mbo.superbot");
   assert.equal(expo.ios.appleTeamId, env.APPLE_TEAM_ID);
   assert.deepEqual(expo.android, original.android);
   const targets = expo.extra.eas.build.experimental.ios.appExtensions;
   assert.deepEqual(
     Object.fromEntries(targets.map((target) => [target.targetName, target.bundleIdentifier])),
     {
-      RakazoWatch: `${env.IOS_BUNDLE_ID}.watchkitapp`,
-      RakazoWidgets: `${env.IOS_BUNDLE_ID}.widgets`,
-      AgentNotifications: `${env.IOS_BUNDLE_ID}.notifications`,
-      "expo-sharing-extension": `${env.IOS_BUNDLE_ID}.expo-sharing-extension`,
+      RakazoWatch: "com.z4mbo.superbot.watchkitapp",
+      RakazoWidgets: "com.z4mbo.superbot.widgets",
     },
   );
-  const group = `group.${env.IOS_BUNDLE_ID}`;
-  assert.equal(
-    expo.plugins.find((plugin) => plugin[0] === "expo-sharing")[1].ios.appGroupId,
-    group,
-  );
-  assert.deepEqual(
-    targets.find((target) => target.targetName === "expo-sharing-extension").entitlements[
-      "com.apple.security.application-groups"
-    ],
-    [group],
-  );
   const profile = read(dir, "eas.json").build.testflight;
-  assert.equal(profile.env.EXPO_PUBLIC_API_URL, env.EXPO_PUBLIC_API_URL);
+  assert.deepEqual(profile.env, { EXPO_PUBLIC_API_URL: env.EXPO_PUBLIC_API_URL });
+  const optIn = checkout(t);
+  const capabilities = {
+    SUPERBOT_APP_GROUP: "group.org.example.share",
+    SUPERBOT_COMMUNICATION_NOTIFICATIONS: "1",
+  };
+  configureTestFlight(optIn, { ...env, ...capabilities });
+  assert.deepEqual(read(optIn, "eas.json").build.testflight.env, {
+    EXPO_PUBLIC_API_URL: env.EXPO_PUBLIC_API_URL,
+    ...capabilities,
+  });
   assert.equal(profile.channel, "testflight");
   assert.equal(profile.distribution, "store");
   assert.deepEqual(profile.ios, {
@@ -124,10 +120,7 @@ test("missing settings, upstream identities and non-origin API values stop befor
     ...Object.keys(env).map((key) => [key, " "]),
     ["EXPO_PROJECT_ID", original.extra.eas.projectId],
     ["EXPO_OWNER", original.owner],
-    ["IOS_BUNDLE_ID", original.ios.bundleIdentifier],
-    ["IOS_BUNDLE_ID", `${original.ios.bundleIdentifier}.widgets`],
     ["EXPO_PROJECT_ID", "invalid"],
-    ["IOS_BUNDLE_ID", "*"],
     ["ASC_APP_ID", "invalid"],
     ...[
       "http://api.example.org",
