@@ -6,7 +6,7 @@ import { useThemedStyles } from "../../../lib/native/native";
 import { BotAvatar } from "../../bots/bot-avatar";
 
 /** The avatar in a one-to-one chat's title capsule. */
-export const CHAT_TITLE_AVATAR_SIZE = 28;
+export const CHAT_TITLE_AVATAR_SIZE = 24;
 
 function createChatTitleAvatarStyles() {
   const size = CHAT_TITLE_AVATAR_SIZE;
@@ -48,6 +48,8 @@ export function ChatTitleAvatar({
       color={bot.color}
       avatarSet={bot.avatarSet}
       identity={bot.id}
+      lookShape={bot.lookShape}
+      lookColor={bot.lookColor}
       size={CHAT_TITLE_AVATAR_SIZE}
       status={status}
       composing={composing}

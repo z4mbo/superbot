@@ -9,10 +9,10 @@ import { useThemedStyles } from "../../../lib/native/native";
 import type { ChatTitleRoute } from "../../../lib/navigation/chat-settings-route";
 import { chatTitleRoute } from "../../../lib/navigation/chat-settings-route";
 import { useInboxBot, useInboxGroup } from "../../../lib/search/search-inbox";
+import { GroupAvatar } from "../../bots/group-avatar";
 import { GlassSurface } from "../../native/glass-surface";
 import { CHAT_TITLE_AVATAR_SIZE, ChatTitleAvatar } from "./chat-title-avatar";
 import { ChatTitleLabel } from "./chat-title-label";
-import { GroupSeats } from "./group-seats";
 import { createThreadHeaderStyles } from "./thread-header-styles";
 
 /** What an open chat shows in its title, once it has loaded its own data. */
@@ -109,7 +109,7 @@ export function ChatHeaderTitle({
         {!inGroup && params.botId ? (
           <ChatTitleAvatar bot={title.bot} status={title.status} composing={title.composing} />
         ) : null}
-        {inGroup ? <GroupSeats members={members ?? []} size={CHAT_TITLE_AVATAR_SIZE} /> : null}
+        {inGroup ? <GroupAvatar members={members ?? []} size={CHAT_TITLE_AVATAR_SIZE} /> : null}
         <ChatTitleLabel label={label} placeholder={!title.name} style={styles.title} />
       </GlassSurface>
     </Pressable>

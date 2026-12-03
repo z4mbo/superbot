@@ -84,11 +84,14 @@ export function useBotMarkDrawing({
   const running = animate && moving(current, Date.now());
   const now = useNow(running ? FRAME_MS : null);
 
+  // A clip that ran to completion settles in the shared rest pose. A static mark
+  // still shows its state even when motion is disabled.
+  const resting = state === "idle" || (animate && !running);
   const still = useMemo(() => {
-    if (state === "idle") return { frame: botMarkRestFrame(), drawing: botMarkRestDrawing(shape) };
+    if (resting) return { frame: botMarkRestFrame(), drawing: botMarkRestDrawing(shape) };
     const frame = botMarkFrame({ state, time: 0, seed, shape });
     return { frame, drawing: botMarkDrawing(shape, frame) };
-  }, [shape, state, seed]);
+  }, [resting, shape, state, seed]);
 
   const poke = useCallback(() => {
     const target = life.current;

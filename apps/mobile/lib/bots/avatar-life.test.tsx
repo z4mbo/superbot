@@ -164,6 +164,15 @@ describe("mark motion on mobile", () => {
     expect(moving()).toBe(false);
   });
 
+  it("rests in the idle pose after waking instead of returning to the first waking frame", () => {
+    render(<BotAvatar color={SHAPE} identity="bot-1" state="waking" motion="lazy" />);
+    wait(3000);
+    expect(moving()).toBe(false);
+    const look = botMarkLookFor({ color: SHAPE, identity: "bot-1" });
+    if (look.kind !== "mark") throw new Error("expected mark");
+    expect(body()).toBe(botMarkRestDrawing(look.shape).body);
+  });
+
   it("freezes a list row's mark while it is scrolled out of view", () => {
     const viewport = createAvatarViewport();
     render(
