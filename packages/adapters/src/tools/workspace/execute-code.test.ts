@@ -192,6 +192,17 @@ describe("executeCode", () => {
     expect(result.stdout.length).toBeLessThan(EXECUTE_CODE_OUTPUT_MAX_CHARS + 40);
   });
 
+  it("checks decoded result keys and values for secrets before returning them", async () => {
+    const secret = 'fixture-"quoted"';
+    for (const result of [{ nested: [secret] }, { [secret]: true }]) {
+      const { sandbox } = scripted((request) => [
+        { type: "stdout", data: trailerFor(request, '{"status":0}', JSON.stringify({ result })) },
+        { type: "exit", code: 0 },
+      ]);
+      expect(await run(sandbox, [secret])).toMatchObject({ result: "[redacted]" });
+    }
+  });
+
   it("redacts the run's secrets in output and result, even one cut at the edge", async () => {
     const secret = "fake-secret-value-123";
     const edge = "x".repeat(EXECUTE_CODE_OUTPUT_MAX_CHARS - 5);
@@ -207,7 +218,7 @@ describe("executeCode", () => {
     const text = JSON.stringify(result);
     expect(text).not.toContain("fake-secret");
     expect(text).not.toContain(secret.slice(0, 5));
-    expect(result).toMatchObject({ stderr: "oops [redacted]\n", result: "'[redacted]'" });
+    expect(result).toMatchObject({ stderr: "oops [redacted]\n", result: "[redacted]" });
   });
 });
 
@@ -288,6 +299,10 @@ describe.skipIf(process.platform !== "linux")("execute_code on a real computer",
       expect(failed.stderr).toContain("ZeroDivisionError");
       expect(failed.stderr).toContain('File "<code>", line 3');
       expect(failed.stderr).not.toContain("tb_frame");
+      await expect(exec("import sys\nsys.exit(124)")).resolves.toMatchObject({
+        exitCode: 124,
+        timedOut: false,
+      });
       await expect(exec("import sys\nsys.exit(3)")).resolves.toMatchObject({ exitCode: 3 });
     },
   );

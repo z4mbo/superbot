@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { AdapterContext, ComputerRef, SandboxProvider } from "@rakazo/adapter-kit";
-import { redactSecrets } from "@rakazo/core";
+import { containsSecret } from "@rakazo/core";
 import { redactShellStreams } from "../../computers/sandbox/agent-environment.js";
 import { runWorkspaceCommand } from "./workspace-command.js";
 
@@ -61,6 +61,8 @@ export const EXECUTE_CODE_WRAPPER = [
   'printf \'\\n%s\\n{"timedOut":%s,"status":%d}\\n\' "$boundary" "$timed" "$status"',
   'if [ -s "$dir/result.json" ]; then head -c 20000 "$dir/result.json"; fi',
   'if [ "$timed" = true ]; then exit 124; fi',
+  // The transport reserves 124 for its own deadline. The trailer carries the script exit code.
+  'if [ "$status" = 124 ]; then exit 1; fi',
   'exit "$status"',
 ].join("\n");
 
@@ -212,16 +214,16 @@ function shown(text: string, dropped: number): { text: string; truncated: boolea
   };
 }
 
-/** A JSON value with the run's secrets hidden; as text when hiding one breaks its JSON. */
-function redactedValue(value: unknown, secrets: string[]): unknown {
-  const text = JSON.stringify(value);
-  const hidden = redactSecrets(text, secrets);
-  if (hidden === text) return value;
-  try {
-    return JSON.parse(hidden);
-  } catch {
-    return hidden;
-  }
+/** Check decoded keys and values before returning structured data. A repr may already be
+ * escaped or truncated on the computer, so withhold it when there are protected values. */
+function safeResult(trailer: Trailer | undefined, secrets: string[]): unknown {
+  if (trailer?.result != null)
+    return containsSecret(trailer.result, secrets) ? "[redacted]" : trailer.result;
+  if (typeof trailer?.resultText === "string")
+    return secrets.length
+      ? "[redacted]"
+      : trailer.resultText.slice(0, EXECUTE_CODE_RESULT_MAX_CHARS);
+  return undefined;
 }
 
 export const NO_PYTHON_MESSAGE =
@@ -280,6 +282,7 @@ export async function executeCode(
       stderr: ran.stderr.slice(0, EXECUTE_CODE_OUTPUT_MAX_CHARS + REDACTION_MARGIN_CHARS),
     },
     secrets,
+    { withholdPartial: true },
   );
   const out = shown(
     safe.stdout,
@@ -292,12 +295,7 @@ export async function executeCode(
       (trailer?.stderrDropped ?? 0),
   );
   const timedOut = trailer?.timedOut === true || ran.timedOut;
-  const value =
-    trailer && "result" in trailer && trailer.result !== null
-      ? redactedValue(trailer.result, secrets)
-      : typeof trailer?.resultText === "string"
-        ? redactSecrets(trailer.resultText, secrets).slice(0, EXECUTE_CODE_RESULT_MAX_CHARS)
-        : undefined;
+  const value = safeResult(trailer, secrets);
   return {
     stdout: out.text,
     stderr: err.text,
