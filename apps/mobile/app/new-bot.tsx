@@ -1,13 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
-import type { BotAvatarSet } from "@rakazo/contracts";
-import { BOT_NAME_MAX_LENGTH, resolveBotAvatarSet } from "@rakazo/contracts";
-import {
-  botLookState,
-  newBotLook,
-  newBotLookInput,
-  newBotPreviewIdentity,
-  ORGANIC_PREVIEW_IDENTITIES,
-} from "@rakazo/core";
+import { BOT_NAME_MAX_LENGTH } from "@rakazo/contracts";
+import { startingBotMarkLook } from "@rakazo/core";
+import { botInks } from "@rakazo/ui-tokens";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { BackHandler, ScrollView, Text, TextInput, View } from "react-native";
@@ -22,10 +16,9 @@ import { askForModelBeforeFirstBot, createInboxBot } from "../lib/inbox/create-i
 import { openChatFromInbox } from "../lib/inbox/inbox-changes";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { native, useMobileTokens } from "../lib/native/native";
-import { accountRpcQuery, useSave } from "../lib/query/query";
-import { useScreenQuery } from "../lib/query/screen-query";
+import { useSave } from "../lib/query/query";
 
-type NewBotInput = Parameters<typeof createInboxBot>[0]["input"];
+type NewBotInput = Pick<Parameters<typeof createInboxBot>[0], "input" | "look">;
 
 /** Names a new bot and picks its look before creating it, as web's New bot dialog does. */
 export default function NewBot() {
@@ -33,14 +26,11 @@ export default function NewBot() {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const router = useRouter();
-  const params = useLocalSearchParams<{ spaceId?: string; avatarSet?: BotAvatarSet }>();
-  // The account's set: the server gives it to the new bot, so the preview draws it too. Home's
-  // copy can predate a change in Account settings, so the current one replaces it.
-  const meRead = useScreenQuery(accountRpcQuery("me"));
-  const currentSet = meRead.data ? resolveBotAvatarSet(meRead.data.botAvatarSet) : undefined;
-  const avatarSet = currentSet ?? resolveBotAvatarSet(params.avatarSet);
+  const params = useLocalSearchParams<{ spaceId?: string }>();
   const [name, setName] = useState("");
-  const [look, setLook] = useState(newBotLook);
+  // A reserved id and a starting body and ink, as web's New bot dialog picks them.
+  const [{ id, look: initial }] = useState(startingBotMarkLook);
+  const [look, setLook] = useState(initial);
   // Once the screen is gone, a creation still in flight must not open the chat.
   const gone = useRef(false);
   // Set with the Create tap: the header's Cancel can still be the one rendered before it.
@@ -48,14 +38,13 @@ export default function NewBot() {
   // Create waits for the check made as the screen opened, so the model prompt shows once.
   const modelCheck = useRef<Promise<boolean>>(Promise.resolve(false));
   const trimmed = name.trim();
-  const identity = newBotPreviewIdentity(avatarSet, look);
   // The Space the bot is created in, kept from the Create tap so a later switch leaves it shown.
   const tappedIn = useRef<string | undefined>(undefined);
   const createdIn = tappedIn.current ?? params.spaceId ?? selectedSpaceId() ?? undefined;
   const creation = useSave({
     // The bot's onboarding and focus prompt still reach its Space after another is selected.
     target: createdIn ? { scope: "space", spaceId: createdIn } : undefined,
-    save: async (input: NewBotInput, send): Promise<InboxBotOutcome | "asked"> => {
+    save: async ({ input, look }: NewBotInput, send): Promise<InboxBotOutcome | "asked"> => {
       let outcome: InboxBotOutcome | "asked" | undefined;
       try {
         // That check is asking for a model and closing the screen.
@@ -63,6 +52,7 @@ export default function NewBot() {
           ? "asked"
           : await createInboxBot({
               input,
+              look,
               openChat: (href) => {
                 if (gone.current) return;
                 router.dismiss();
@@ -88,12 +78,6 @@ export default function NewBot() {
   });
   const pending = creation.pending;
   const error = creation.error ? errorText(creation.error, t`Could not create bot`) : null;
-
-  // The logo has no studio shapes; drop one picked while the Original set was shown.
-  useEffect(() => {
-    if (currentSet === "rakazo")
-      setLook((current) => ({ ...current, color: botLookState(current.color).color }));
-  }, [currentSet]);
 
   useEffect(() => {
     gone.current = false;
@@ -122,7 +106,10 @@ export default function NewBot() {
     if (!trimmed) return;
     started.current = true;
     tappedIn.current = createdIn;
-    creation.run({ name: trimmed, ...newBotLookInput(avatarSet, look) });
+    creation.run({
+      input: { name: trimmed, color: botInks[look.ink], id },
+      look: { lookShape: look.shape, lookColor: look.ink },
+    });
   }
 
   return (
@@ -142,7 +129,13 @@ export default function NewBot() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={{ alignItems: "center", marginTop: 8, marginBottom: 24 }}>
-          <BotAvatar color={look.color} identity={identity} avatarSet={avatarSet} size={96} />
+          <BotAvatar
+            color={botInks[look.ink]}
+            identity={id}
+            lookShape={look.shape}
+            lookColor={look.ink}
+            size={96}
+          />
         </View>
         <TextInput
           autoFocus
@@ -169,16 +162,7 @@ export default function NewBot() {
           }}
         />
         <View style={{ marginTop: 24 }}>
-          <BotLookPicker
-            value={look.color}
-            identity={identity}
-            organicIdentities={ORGANIC_PREVIEW_IDENTITIES}
-            avatarSet={avatarSet}
-            disabled={pending}
-            onChange={(color, picked) => {
-              setLook((current) => ({ ...current, color, identity: picked ?? current.identity }));
-            }}
-          />
+          <BotLookPicker look={look} disabled={pending} onChange={setLook} />
         </View>
         {error ? <Text style={{ color: tokens.destructive, marginTop: 16 }}>{error}</Text> : null}
         <NativeActionButton

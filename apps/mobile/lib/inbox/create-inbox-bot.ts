@@ -1,4 +1,5 @@
 import type { CreateBotInput } from "@rakazo/contracts";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import type { Href } from "expo-router";
 import { captureApiRequestContext, selectedSpaceId, spaceSelectionSeq } from "../api/api";
 import { askToAddModel } from "../models/model-settings";
@@ -74,11 +75,14 @@ export type InboxBotOutcome = "created" | "needsModel" | "stale";
  */
 export async function createInboxBot({
   input,
+  look,
   openChat,
   send,
   spaceId,
 }: {
   input: Pick<CreateBotInput, "name" | "color" | "id" | "avatarFamily">;
+  /** The body and ink picked for the new bot, saved right after it is created. */
+  look?: { lookShape: string; lookColor: string };
   openChat: (href: Href) => void;
   send: SaveSend;
   spaceId?: string;
@@ -93,7 +97,18 @@ export async function createInboxBot({
     askToAddModel(modelSpaceId);
     return "needsModel";
   }
-  const bot = await send("bots/create", { ...input, notifyOnFinish: true });
+  const created = await send("bots/create", { ...input, notifyOnFinish: true });
+  // Creation has no look fields, so the picked body and ink are saved right after it, as on web.
+  const bot =
+    (look &&
+      (await bestEffort(
+        "bots.update.look",
+        send("bots/update", { botId: created.id, ...look }).then((styled) => ({
+          ...created,
+          ...styled,
+        })),
+      ))) ||
+    created;
   if (!isSearchInboxSession(askedIn)) return "stale";
   hapticSuccess();
   notifyInboxChanged();
