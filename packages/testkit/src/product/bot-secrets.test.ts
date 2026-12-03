@@ -361,20 +361,27 @@ describeIntegration("reusable credential lifecycle", () => {
         expect(new Headers(fetch.mock.calls.at(-1)?.[1]?.headers).get("Authorization")).toBe(
           `Bearer ${key}-rotated`,
         );
-        // The owner sees each use, newest first, with its chat; another member finds no such item.
+        // The owner sees each use and form save, newest first; another member finds no such item.
         const title = `Executor reusable-${requireApproval}`;
-        const uses = await rpc<Array<{ at: string }>>(seeded.cookie, "vault/activity", {
+        const activity = await rpc<Array<{ at: string }>>(seeded.cookie, "vault/activity", {
           name: destination.name,
         });
-        expect(uses).toEqual(
-          [rotatedUseRun, useRun].map(() => ({
-            at: expect.any(String),
-            botName: title,
-            site: destination.origin,
-            chat: { title },
-          })),
-        );
-        expect(uses[0]!.at >= uses[1]!.at).toBe(true);
+        const botUse = {
+          at: expect.any(String),
+          botName: title,
+          site: destination.origin,
+          chat: { title },
+        };
+        const formSave = {
+          at: expect.any(String),
+          botName: "",
+          site: null,
+          chat: { title },
+          event: "form_saved",
+        };
+        expect(activity).toEqual([botUse, formSave, botUse, formSave]);
+        const times = activity.map(({ at }) => at);
+        expect(times).toEqual([...times].sort().reverse());
         const stranger = await signup(
           `vault-stranger-${requireApproval}-${stamp}@rakazo.test`,
           "S",
